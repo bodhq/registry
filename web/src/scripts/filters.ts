@@ -3,10 +3,20 @@ function normalize(value: string) {
 }
 
 function mount(form: HTMLFormElement) {
-  const query = form.querySelector("input")!;
+  const search = document.querySelector<HTMLElement>("#catalog-search")!;
+  const query = search.querySelector("input")!;
+  const shortcut = search.querySelector("kbd")!;
+  if (/Mac|iPad|iPhone/.test(navigator.platform)) shortcut.textContent = "⌘ K";
+  document.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      query.focus();
+      query.select();
+    }
+  });
   const core = form.querySelector<HTMLSelectElement>('[name="core"]')!;
   const type = form.querySelector<HTMLSelectElement>('[name="type"]')!;
-  const reset = document.querySelector<HTMLButtonElement>("#reset")!;
+  const reset = document.querySelector<HTMLButtonElement>("#clear-filters")!;
   const count = document.querySelector<HTMLElement>(".count")!;
   const empty = document.querySelector<HTMLElement>("#no-results")!;
   const rows = Array.from(
@@ -52,7 +62,9 @@ function mount(form: HTMLFormElement) {
     empty.hidden = visible > 0;
   }
 
+  search.hidden = false;
   form.hidden = false;
+  query.addEventListener("input", update);
   form.addEventListener("input", update);
   form.addEventListener("submit", (event) => {
     event.preventDefault();

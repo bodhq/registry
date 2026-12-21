@@ -1,3 +1,5 @@
+import { docsLoader, i18nLoader } from "@astrojs/starlight/loaders";
+import { docsSchema, i18nSchema } from "@astrojs/starlight/schema";
 import { defineCollection } from "astro:content";
 import { file } from "astro/loaders";
 import { z } from "astro/zod";
@@ -20,6 +22,8 @@ const version = z.strictObject({
 });
 
 export const collections = {
+  i18n: defineCollection({ loader: i18nLoader(), schema: i18nSchema() }),
+  docs: defineCollection({ loader: docsLoader(), schema: docsSchema() }),
   modules: defineCollection({
     loader: file(".generated/modules.json"),
     schema: z.strictObject({ versions: z.array(version).nonempty() }),

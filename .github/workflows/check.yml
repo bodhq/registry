@@ -55,7 +55,12 @@ jobs:
           repository: bodhq/bod
           ref: ${{ inputs.bod }}
           path: consumers/bod
-          sparse-checkout: apps/web/src/application/module-library
+          sparse-checkout: |
+            apps/web/src/application/module-library
+            apps/docs
+            apps/web/public/brand
+            apps/web/public/fonts
+            packages/core-web/src/ui
           persist-credentials: false
       - uses: actions/checkout@v7
         if: github.event_name == 'workflow_dispatch'
@@ -66,7 +71,9 @@ jobs:
           sparse-checkout: src/content
           persist-credentials: false
       - if: github.event_name == 'workflow_dispatch'
-        run: uv run --no-project python scripts/contracts.py --bod consumers/bod --site consumers/site
+        run: |
+          uv run --no-project python scripts/contracts.py --bod consumers/bod --site consumers/site
+          uv run --no-project python scripts/docs_theme.py --bod consumers/bod
       - uses: actions/upload-artifact@v7
         with:
           name: community-index-${{ github.sha }}

@@ -1,0 +1,20 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+import snapshot from "../../.generated/snapshot.json";
+
+const { title } = Astro.locals.starlightRoute.entry.data;
+---
+<div class="hero">
+  <div class="hero-copy">
+    <h1 id="_top" data-page-title>{title}</h1>
+    {snapshot.releases.length ? (
+      <label class="help-trigger prominent" id="catalog-search" hidden>
+        <Icon name="magnifier" />
+        <input form="filters" type="search" name="q" aria-label="Hledat moduly" aria-keyshortcuts="Control+k Meta+k" placeholder={Astro.locals.t("search.label")} autocomplete="off" />
+        <kbd aria-hidden="true">Ctrl K</kbd>
+      </label>
+    ) : (
+      <p class="tagline">První vydání teprve připravujeme. Zdrojový kód i balíčky budou dostupné přímo u autorů.</p>
+    )}
+  </div>
+</div>

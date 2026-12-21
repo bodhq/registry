@@ -139,8 +139,7 @@ corepack pnpm preview --host 127.0.0.1
 ```
 
 K nasazení slouží pouze obsah `web/dist/`. Podklady registru ani složku
-`web/.generated/` na hosting nekopírujte. Katalog používá místní písmo, loga
-a barevné proměnné z bodhq.cz. Licenční texty jsou ve `web/public/assets/`.
+`web/.generated/` na hosting nekopírujte. Licenční texty jsou ve `web/public/assets/`.
 
 Pro oddělený místní náhled připravte v adresáři `DEMO` fiktivní
 `catalog.json`, `decisions.json` a odpovídající `public.json`. Používejte
@@ -155,6 +154,26 @@ corepack pnpm catalog
 python3 -m http.server --bind 127.0.0.1 --directory ../dist/preview
 ```
 
+## Vzhled podle dokumentace bodu
+
+Registr používá stejné verze Astra a Starlightu jako `apps/docs` v bodu.
+Starlight zajišťuje navigaci a volbu světlého, tmavého nebo automatického
+motivu. Volba platí pro tuto doménu. Vyhledávání na úvodní stránce filtruje
+vydání přímo v katalogu.
+
+Zdrojové styly, chování tlačítek, loga a písmo spravujeme v repozitáři bodu.
+Registr obsahuje jejich kopii, aby se dal sestavit samostatně. Z kořene
+registru ověříte shodu s pracovní kopií bodu příkazem
+
+```sh
+python3 scripts/docs_theme.py --bod "$BOD"
+```
+
+Při změně předlohy nejprve sjednoťte verze závislostí ve `web/package.json`.
+Pak přidejte k příkazu `--write`, projděte změny a znovu spusťte kontrolu
+i sestavení katalogu. Styly pro vyhledávání, filtry a detail vydání patří
+do `web/src/site.css`. Soubory ve `web/src/vendor/bod/` neupravujte ručně.
+
 ## Kontrola napříč repozitáři
 
 Po převzetí `public.json` do bodu a synchronizaci prezentačního webu zadejte
@@ -167,8 +186,9 @@ python3 scripts/contracts.py --bod "$BOD" --site "$SITE"
 
 GitHub Actions ověřuje Ruff, zámek uv, připnuté revize, zachování historie
 a reprodukovatelnost veřejného přehledu. Do samostatných artefaktů uloží
-`public.json` a sestavený web. Nasazení se nespouští. Ruční běh `Check` navíc porovná zadané revize obou veřejných
-repozitářů. Pro opakovatelnou kontrolu zadejte celé otisky commitů.
+`public.json` a sestavený web. Nasazení se nespouští.
+Ruční běh `Check` navíc porovná zadané revize obou veřejných repozitářů
+a ověří shodu podkladů s dokumentací bodu. Pro opakovatelnou kontrolu zadejte celé otisky commitů.
 Běh nemá přístup do soukromého repozitáře nástrojů. Před převzetím návrhu
 proveďte místně ještě mypy a `catalog.py check` s důvěryhodným základem
 a odpovídajícími verzemi bodu.

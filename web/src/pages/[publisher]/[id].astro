@@ -17,19 +17,16 @@ type Props = InferGetStaticPropsType<typeof getStaticPaths>;
 const {versions,current,urls} = Astro.props;
 ---
 <Page title={current.title} description={current.description}>
-  <a class="back" href="/">Zpět do katalogu</a>
-  <section class="intro">
-    <div>
-      <p class="slug">{current.publisher}/{current.id}</p>
-      <h1>{current.title}<span>.</span></h1>
-      <p>{current.description}</p>
-    </div>
-    {preview ? <span class="slug">{current.repository}</span> :
-      <a href={current.repository} class="action external">Repozitář autora</a>}
-  </section>
+  <div class="docs-edition">
+    <a href="/">Katalog modulů</a>
+    <span>{current.publisher}/{current.id}</span>
+  </div>
+  <p>{current.description}</p>
+  {preview ? <p class="notice">Místní náhled. Tento modul a jeho repozitář jsou smyšlené.</p> :
+    <p><a href={current.repository}>Repozitář autora</a></p>}
   {current.fork_of && <p>Odvozeno z projektu {preview ? current.fork_of :
     <a class="external" href={current.fork_of}>{current.fork_of}</a>}</p>}
-  <section class="history">
+  <section class="history not-content">
     <div><h2>Verze</h2><p>Balíčky vydává autor. Zařazení do registru neznamená schválení školou.</p></div>
     <div>
     {versions.map(row => (
@@ -46,7 +43,7 @@ const {versions,current,urls} = Astro.props;
             <h3>Adresa balíčku OCI</h3>
             <div class="reference">
               <code>{row.artifact}</code>
-              <button hidden type="button" class="copy" aria-live="polite">Kopírovat</button>
+              <button hidden type="button" class="copy ui-button" data-variant="secondary" aria-live="polite"><span class="button-content">Kopírovat</span></button>
             </div>
           </>}
         <dl>
@@ -69,8 +66,8 @@ const {versions,current,urls} = Astro.props;
 <script>
   function selectVersion() {
     const target = document.getElementById(location.hash.slice(1));
-    if (!(target instanceof HTMLDetailsElement)) return;
-    for (const row of document.querySelectorAll("details")) row.open = row === target;
+    if (!(target instanceof HTMLDetailsElement) || !target.closest(".history")) return;
+    for (const row of document.querySelectorAll<HTMLDetailsElement>(".history details")) row.open = row === target;
     target.scrollIntoView({block: "nearest"});
   }
   window.addEventListener("hashchange", selectVersion);
@@ -79,22 +76,23 @@ const {versions,current,urls} = Astro.props;
   for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
     if (!navigator.clipboard?.writeText) continue;
     button.hidden = false;
-    const label = button.textContent;
+    const content = button.querySelector("span")!;
+    const label = content.textContent;
     let timer: number;
     button.addEventListener("click", async () => {
       const code = button.parentElement!.querySelector("code")!;
       try {
         await navigator.clipboard.writeText(code.textContent ?? "");
-        button.textContent = "Zkopírováno";
+        content.textContent = "Zkopírováno";
       } catch {
         const range = document.createRange();
         range.selectNodeContents(code);
         window.getSelection()?.removeAllRanges();
         window.getSelection()?.addRange(range);
-        button.textContent = "Zkopírujte ručně";
+        content.textContent = "Zkopírujte ručně";
       }
       clearTimeout(timer);
-      timer = window.setTimeout(() => {button.textContent = label;}, 2400);
+      timer = window.setTimeout(() => {content.textContent = label;}, 2400);
     });
   }
 </script>
