@@ -13,8 +13,8 @@ wheels = [
 
 [[package]]
 name = "bod-extension-kit"
-version = "0.2.0"
-source = { git = "https://github.com/bodhq/extension-kit.git?rev=8c2751460dbbc2ce4e2bb766eeb45f1b74c718ba#8c2751460dbbc2ce4e2bb766eeb45f1b74c718ba" }
+version = "0.3.0"
+source = { git = "https://github.com/bodhq/extension-kit.git?rev=672ad58b3236e530cdc250f0f6f5f0d89629e318#672ad58b3236e530cdc250f0f6f5f0d89629e318" }
 dependencies = [
     { name = "bod-module-kit" },
     { name = "pydantic" },
@@ -27,7 +27,7 @@ source = { git = "https://github.com/bodhq/bod.git?subdirectory=packages%2Fmodul
 
 [[package]]
 name = "bod-registry"
-version = "0.2.0"
+version = "0.3.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bod-extension-kit" },
@@ -36,7 +36,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bod-extension-kit", git = "https://github.com/bodhq/extension-kit.git?rev=8c2751460dbbc2ce4e2bb766eeb45f1b74c718ba" },
+    { name = "bod-extension-kit", git = "https://github.com/bodhq/extension-kit.git?rev=672ad58b3236e530cdc250f0f6f5f0d89629e318" },
     { name = "pydantic", specifier = ">=2.13.4,<3" },
 ]
 

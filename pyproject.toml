@@ -1,15 +1,15 @@
 [project]
 name = "bod-registry"
-version = "0.2.0"
+version = "0.3.0"
 description = "Registr komunitních modulů bodu"
 requires-python = ">=3.12"
-dependencies = ["bod-extension-kit==0.2.0", "pydantic>=2.13.4,<3"]
+dependencies = ["bod-extension-kit==0.3.0", "pydantic>=2.13.4,<3"]
 
 [tool.uv]
 package = false
 
 [tool.uv.sources]
-bod-extension-kit = { git = "https://github.com/bodhq/extension-kit.git", rev = "8c2751460dbbc2ce4e2bb766eeb45f1b74c718ba" }
+bod-extension-kit = { git = "https://github.com/bodhq/extension-kit.git", rev = "672ad58b3236e530cdc250f0f6f5f0d89629e318" }
 
 [tool.ruff]
 target-version = "py312"
