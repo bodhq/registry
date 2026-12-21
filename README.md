@@ -64,9 +64,56 @@ Formát 2 nahrazuje prázdný prototyp formátu 1 pro ukázky CSV. Původní ZIP
 a zkušební indexy nejsou vydání modulů. Přes `--base` lze při přechodu přijmout
 pouze prázdný katalog starého formátu.
 
-## Rozsah automatické kontroly
+## Zařazení do veřejného přehledu
 
-GitHub Actions ověřuje formát a lint skriptů a syntaxi JSON. Běh nemá
-přístup do soukromého repozitáře nástrojů. Před převzetím návrhu proveďte
-místně kontrolu typů a příkaz `check` s důvěryhodným základem a odpovídajícími
-verzemi bodu. Úspěšný běh CI sám o sobě nepotvrzuje kompatibilitu vydání.
+Katalog je neměnný záznam přijatých návrhů. Označení `unreviewed` popisuje
+jejich výchozí stav. Pro veřejný přehled platí samostatná historie rozhodnutí
+v `decisions.json`. Výchozí seznam je prázdný. Každé rozhodnutí zvýší revizi
+přehledu o jednu. Formát přehledu je nezávislý na verzi nástroje a katalogu.
+
+1. Ověřte vydavatele, práva k distribuci, původ a obsah artefaktu, jeho
+   oprávnění a kompatibilitu. Prověřte, že všechny zveřejňované názvy a popisy
+   smějí na web. Záznam o posouzení uložte do soukromého návrhu změny.
+2. Spočítejte otisk přesného souboru z `bodx pack` příkazem
+   `python3 scripts/public_index.py --digest cesta/k/vydani.json`.
+   Tento otisk identifikuje metadata vydání včetně jeho odkazu na artefakt.
+3. Na konec pole `decisions` přidejte objekt s poli `id`, `sha256`, `status`
+   a `version` v tomto pořadí. První stav je `listed`. Pro stažení připojte
+   nové rozhodnutí se stejnou identitou a otiskem a stavem `withdrawn`.
+   Historii neupravujte. Návrat vyžaduje novou verzi modulu.
+4. Sestavte návrh do nového souboru. Po kontrole rozdílu přeneste výsledek
+   do `public.json` a spusťte kontrolu bez `--out`. Pro `--base` použijte
+   adresář s přijatým katalogem a historií před změnou.
+
+```sh
+python3 scripts/public_index.py --base "$BASE" --out dist/public.json
+diff -u public.json dist/public.json
+```
+
+```sh
+python3 scripts/public_index.py --base "$BASE"
+python3 scripts/contracts.py
+```
+
+Veřejný soubor obsahuje pouze identitu, název, vydavatele, verze, stav, licenci,
+závislosti, vlastní oprávnění a přítomnost webu. Odkazy OCI, routery, tabulky,
+role, podklady posouzení a neposouzené návrhy zůstávají uvnitř registru.
+Stažení je informace v novém snímku. Již nasazené kopie se samy nezmění.
+
+## Kontrola napříč repozitáři
+
+Po převzetí `public.json` do bodu a synchronizaci prezentačního webu zadejte
+cesty k oběma pracovním kopiím. Příkaz porovná obsah vydání a shodu obou
+validátorů. Z cílových stromů pouze čte soubory.
+
+```sh
+python3 scripts/contracts.py --bod "$BOD" --site "$SITE"
+```
+
+GitHub Actions ověřuje Ruff, zámek uv, připnuté revize, zachování historie
+a reprodukovatelnost veřejného přehledu. Do artefaktu běhu uloží pouze
+`public.json`. Ruční běh `Check` navíc porovná zadané revize obou veřejných
+repozitářů. Pro opakovatelnou kontrolu zadejte celé otisky commitů.
+Běh nemá přístup do soukromého repozitáře nástrojů. Před převzetím návrhu
+proveďte místně ještě mypy a `catalog.py check` s důvěryhodným základem
+a odpovídajícími verzemi bodu.
