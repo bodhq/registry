@@ -121,6 +121,44 @@ def project(release: Document, status: str) -> Document:
     }
 
 
+def listing(release: Document, metadata: Document) -> Document:
+    # odkaz na balicek patri na web jen po vyslovnem potvrzeni presne adresy
+    required = {"repository", "description", "artifact"}
+    if not isinstance(metadata, dict) or set(metadata) not in (
+        required,
+        required | {"fork_of"},
+    ):
+        raise ValueError("Chybná pole veřejného popisu.")
+    repository = label(metadata["repository"])
+    origin = label(metadata["fork_of"]) if "fork_of" in metadata else None
+    for url in (repository, origin):
+        if url and (
+            not re.fullmatch(
+                r"https://[a-z0-9][a-z0-9.-]*[.][a-z]{2,}(?:/[A-Za-z0-9_.-]+){2,}", url
+            )
+            or any(part in {".", ".."} for part in url.split("/"))
+        ):
+            raise ValueError("Zadejte veřejné HTTPS URL repozitáře bez parametrů.")
+    if origin == repository:
+        raise ValueError("Fork musí být samostatný repozitář.")
+    artifact = label(metadata["artifact"])
+    if artifact != release["artifact"] or not re.fullmatch(
+        r"[a-z0-9][a-z0-9.-]*[.][a-z]{2,}(?::[0-9]+)?"
+        r"(?:/[a-z0-9]+(?:[._-]+[a-z0-9]+)*)+@sha256:[0-9a-f]{64}",
+        artifact,
+    ):
+        raise ValueError("Veřejná adresa OCI neodpovídá vydání s otiskem.")
+    description = label(metadata["description"])
+    if len(description) > 280:
+        raise ValueError("Popis má nejvýše 280 znaků.")
+    return {
+        "repository": repository,
+        "description": description,
+        "artifact": artifact,
+        "fork_of": origin,
+    }
+
+
 def render(catalog: Document, decisions: Document, base: Path | None) -> bytes:
     items = releases(catalog)
     history = rows(decisions, "decisions", 1)
@@ -135,7 +173,11 @@ def render(catalog: Document, decisions: Document, base: Path | None) -> bytes:
 
     visible: dict[tuple[str, str], Document] = {}
     for decision in history:
-        if set(decision) != {"id", "version", "sha256", "status"}:
+        fields = {"id", "version", "sha256", "status"}
+        if "listing" in decision and decision["status"] == "listed":
+            listing(items[(decision["id"], decision["version"])], decision["listing"])
+            fields.add("listing")
+        if set(decision) != fields:
             raise ValueError("Neznámé pole rozhodnutí.")
         key = (decision["id"], decision["version"])
         release = items[key]
