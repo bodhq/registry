@@ -1,0 +1,52 @@
+---
+import {preview} from "../../.generated/mode.json";
+import "../site.css";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const {title, description = "Zdrojové kódy, verze a závislosti komunitních modulů pro školní systém bod."} = Astro.props;
+const authors = Astro.url.pathname === "/authors/";
+---
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  {preview ? <meta name="robots" content="noindex,nofollow" /> : <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />}
+  <title>{title} | Registr bod</title>
+  <meta name="description" content={description} />
+  <link rel="icon" href="/assets/favicon.svg" />
+  <link rel="preload" href="/assets/plus-jakarta-sans.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="stylesheet" href="/assets/tokens.css" />
+  <script is:inline src="/assets/theme.js"></script>
+</head>
+<body>
+  <a href="#obsah" class="skip">Přejít k obsahu</a>
+  <header class="shell">
+    <a class="brand" href="/" aria-label="Registr bod, úvodní stránka"><span class="logo"></span>Registr</a>
+    <nav aria-label="Hlavní navigace">
+      <a href="/" aria-current={!authors ? "page" : undefined}>Moduly</a>
+      <a href="/authors/" aria-current={authors ? "page" : undefined}>Pro autory</a>
+      <a class="external" href="https://docs.bodhq.cz/">Dokumentace</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Tmavý motiv" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z"/></svg>
+    </button>
+  </header>
+  <main class="shell" id="obsah">
+    {preview && <p class="notice">Místní náhled se smyšlenými moduly. Balíčky ani repozitáře nejsou skutečné.</p>}
+    <slot />
+  </main>
+  <footer class="shell">
+    <span>Maturitní projekt ve vývoji</span>
+    <a href="https://bodhq.cz/">bodhq.cz</a>
+    <a href="https://bodhq.cz/soukromi">Soukromí a kontakt</a>
+    <a href="/public.json">Přehled JSON</a>
+    <a href="/assets/LICENSE.txt">Licence</a>
+    <a href="/assets/OFL.txt">Písmo</a>
+  </footer>
+</body>
+</html>

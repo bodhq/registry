@@ -1,0 +1,100 @@
+---
+import type {InferGetStaticPropsType} from "astro";
+import Page from "../../layouts/Page.astro";
+import {modules} from "../../catalog";
+import {preview} from "../../../.generated/mode.json";
+
+export async function getStaticPaths() {
+  const entries = await modules();
+  const urls = new Map(entries.map(({id,url}) => [id,url]));
+  return entries.map(({id,versions,current}) => ({
+    params: {publisher:current.publisher,id},
+    props: {versions,current,urls},
+  }));
+}
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+const {versions,current,urls} = Astro.props;
+---
+<Page title={current.title} description={current.description}>
+  <a class="back" href="/">Zpět do katalogu</a>
+  <section class="intro">
+    <div>
+      <p class="slug">{current.publisher}/{current.id}</p>
+      <h1>{current.title}<span>.</span></h1>
+      <p>{current.description}</p>
+    </div>
+    {preview ? <span class="slug">{current.repository}</span> :
+      <a href={current.repository} class="action external">Repozitář autora</a>}
+  </section>
+  {current.fork_of && <p>Odvozeno z projektu {preview ? current.fork_of :
+    <a class="external" href={current.fork_of}>{current.fork_of}</a>}</p>}
+  <section class="history">
+    <div><h2>Verze</h2><p>Balíčky vydává autor. Zařazení do registru neznamená schválení školou.</p></div>
+    <div>
+    {versions.map(row => (
+      <details id={"v" + row.version} open={row.version === current.version}>
+        <summary>
+          <strong>{row.version}</strong>
+          {row.status === "withdrawn" ? <span class="danger">Staženo</span> : <span class="tag">V nabídce</span>}
+          <span>Jádro {row.core}</span>
+        </summary>
+        {row.title !== current.title && <h3>{row.title}</h3>}
+        {row.description !== current.description && <p>{row.description}</p>}
+        {row.status === "withdrawn" ? <p class="danger">Toto vydání bylo staženo. Nepoužívejte ho.</p> :
+          <>
+            <h3>Adresa balíčku OCI</h3>
+            <div class="reference">
+              <code>{row.artifact}</code>
+              <button hidden type="button" class="copy" aria-live="polite">Kopírovat</button>
+            </div>
+          </>}
+        <dl>
+          <div><dt>Licence</dt><dd>{row.license}</dd></div>
+          <div><dt>Rozhraní</dt><dd>{row.web ? "S webovou částí" : "Bez webové části"}</dd></div>
+          <div><dt>Vyžaduje</dt><dd>{row.requires.length ? row.requires.map((id,index) =>
+            <>{index > 0 && ", "}{urls.has(id) ? <a href={urls.get(id)}>{id}</a> : id}</>
+          ) : "Bez dalších modulů"}</dd></div>
+          <div><dt>Vlastní oprávnění</dt><dd>{Object.keys(row.permissions).length ?
+            Object.entries(row.permissions).map(([key,name]) => <div>{name} <code>{key}</code></div>) : "Žádná deklarovaná"}</dd></div>
+          {row.repository !== current.repository && <div><dt>Zdroj vydání</dt><dd>{preview ? row.repository :
+            <a class="external" href={row.repository}>{row.repository}</a>}</dd></div>}
+        </dl>
+        <a href={"#v" + row.version} class="permalink">Odkaz na verzi</a>
+      </details>
+    ))}
+    </div>
+  </section>
+</Page>
+<script>
+  function selectVersion() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (!(target instanceof HTMLDetailsElement)) return;
+    for (const row of document.querySelectorAll("details")) row.open = row === target;
+    target.scrollIntoView({block: "nearest"});
+  }
+  window.addEventListener("hashchange", selectVersion);
+  selectVersion();
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>(".copy")) {
+    if (!navigator.clipboard?.writeText) continue;
+    button.hidden = false;
+    const label = button.textContent;
+    let timer: number;
+    button.addEventListener("click", async () => {
+      const code = button.parentElement!.querySelector("code")!;
+      try {
+        await navigator.clipboard.writeText(code.textContent ?? "");
+        button.textContent = "Zkopírováno";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        window.getSelection()?.removeAllRanges();
+        window.getSelection()?.addRange(range);
+        button.textContent = "Zkopírujte ručně";
+      }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {button.textContent = label;}, 2400);
+    });
+  }
+</script>

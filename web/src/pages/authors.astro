@@ -1,0 +1,20 @@
+---
+import Page from "../layouts/Page.astro";
+---
+<Page title="Pro autory">
+  <a class="back" href="/">Zpět do katalogu</a>
+  <article class="authors">
+    <h1>Vlastní modul<span>.</span></h1>
+    <p>Zdrojový kód i balíčky máte pod svým účtem. V registru bodu se zobrazují informace o vydání a odkazy k vám.</p>
+    <aside>Na maturitním projektu zatím pracují jen Eliáš Jan Procházka a Filip Nagy. Externí příspěvky ani žádosti o zařazení teď nepřijímáme.</aside>
+    <h2>Nový projekt, nebo fork?</h2>
+    <p>Pro novou agendu založte vlastní repozitář ze šablony vytvořené pomocí <code>bodx init</code>. Nástroj je zatím dostupný autorům bodu.</p>
+    <p>Pokud upravujete existující modul, zkontrolujte licenci původního projektu. Vytvořte fork jeho repozitáře, uveďte původ a zvolte nové ID modulu i vlastní názvy oprávnění a tabulek. Vydání publikujte pod svým účtem.</p>
+    <h2>Vydání u autora</h2>
+    <p>Ověřte manifest vůči konkrétní verzi bodu. Vlastní sestavení publikujte do svého registru OCI. Pro každou verzi uchovejte adresu s otiskem <code>@sha256</code>. Pohyblivá značka sama nestačí.</p>
+    <p>Do anotací manifestu OCI přidejte adresu repozitáře <code>org.opencontainers.image.source</code>, popis modulu <code>org.opencontainers.image.description</code> a verzi <code>org.opencontainers.image.version</code>. Verze musí souhlasit s metadaty vydání z <code>bodx pack</code>.</p>
+    <h2>Zařazení do katalogu</h2>
+    <p>Správce posuzuje údaje o vydání, licenci, zdrojový kód a původ balíčku. Po zařazení bude mít modul stránku s historií verzí. Stažené vydání zůstane dohledatelné bez adresy balíčku.</p>
+    <a href="https://docs.bodhq.cz/" class="action external">Vývojářská dokumentace</a>
+  </article>
+</Page>

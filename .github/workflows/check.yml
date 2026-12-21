@@ -72,3 +72,20 @@ jobs:
           name: community-index-${{ github.sha }}
           path: public.json
           if-no-files-found: error
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+      - name: Build the static registry from the reviewed snapshot
+        working-directory: web
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          corepack pnpm install --frozen-lockfile --ignore-scripts
+          corepack pnpm check
+          corepack pnpm build
+          cmp ../public.json dist/public.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: registry-site-${{ github.sha }}
+          path: web/dist/
+          if-no-files-found: error

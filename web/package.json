@@ -1,0 +1,21 @@
+{
+  "name": "@bod/registry-web",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "engines": { "node": ">=22.23.4" },
+  "scripts": {
+    "catalog": "python3 ../scripts/site_data.py",
+    "dev": "pnpm catalog && astro dev",
+    "check": "pnpm catalog && astro check",
+    "build": "pnpm catalog && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "typescript": "6.0.3"
+  }
+}

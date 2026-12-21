@@ -1,0 +1,86 @@
+---
+import Page from "../layouts/Page.astro";
+import Symbol from "../components/Symbol.astro";
+import {modules} from "../catalog";
+
+const entries = await modules();
+const cores = [...new Set(entries.flatMap(({available}) => available.map(row => row.core)))]
+  .sort((a,b) => b.localeCompare(a,"en",{numeric:true}));
+---
+<Page title="Komunitní moduly">
+  <section class="hero">
+    <div>
+      <h1>Komunitní moduly<span>.</span></h1>
+      <p>Rozšíření pro vaši školu. Zjistěte, co modul umí, co potřebuje a kdo ho vydává.</p>
+    </div>
+    <div class="glass" aria-hidden="true"></div>
+  </section>
+  {entries.length ? <>
+    <form role="search" class="filters" hidden>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+        <input type="search" name="q" aria-label="Hledat moduly" placeholder="Hledat v katalogu" autocomplete="off" />
+      </label>
+      <select name="core" aria-label="Verze jádra">
+        <option value="">Všechny verze jádra</option>
+        {cores.map(core => <option value={core}>Jádro {core}</option>)}
+      </select>
+      <select name="type" aria-label="Rozhraní modulu">
+        <option value="">Všechna rozhraní</option>
+        <option value="web">S webovou částí</option>
+        <option value="service">Bez webové části</option>
+      </select>
+    </form>
+    <div class="list-heading">
+      <h2>Moduly <span class="count" aria-live="polite">{entries.length}</span></h2>
+      <button type="button" hidden id="reset">Zrušit filtry</button>
+    </div>
+    <ul class="results">
+      {entries.map(({current,available,url,id}) => (
+        <li>
+          {(available.length ? available : [current]).map(row => (
+            <a href={row === current ? url : url + "#v" + row.version}
+              hidden={row !== current} class="module"
+              data-core={row.core} data-type={row.web ? "web" : "service"}
+              data-status={row.status}>
+              <Symbol fork={Boolean(row.fork_of)} web={row.web}/>
+              <span class="summary">
+                <span class="slug">{row.publisher}/{id}</span>
+                <strong>{row.title}</strong>
+                <span>{row.description}</span>
+              </span>
+              {row.status === "listed" ? (
+                <span class="meta">
+                  <b>{row.version}</b><span>Jádro {row.core}</span><span>{row.license}</span>
+                </span>
+              ) : <span class="meta danger">Staženo</span>}
+              <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </a>
+          ))}
+        </li>
+      ))}
+    </ul>
+    <section id="no-results" hidden class="empty">
+      <h2>Žádný modul neodpovídá výběru</h2>
+      <p>Zkuste kratší název nebo změňte filtr.</p>
+    </section>
+  </> : <>
+    <section class="empty">
+      <div>
+        <h2>První vydání teprve připravujeme</h2>
+        <p>Zatím jsme nezařadili žádný modul. U každého vydání tu najdete odkaz na repozitář a balíček přímo u autora.</p>
+      </div>
+      <a class="action" href="/authors/">Jak vzniká modul</a>
+    </section>
+    <section class="guide">
+      <h2>Co tu najdete</h2>
+      <div class="steps">
+        <div><h3>Zdrojový kód</h3><p>Odkaz na repozitář autora a u odvozených modulů i na původní projekt.</p></div>
+        <div><h3>Historii vydání</h3><p>U každé verze zjistíte, pro které jádro je určená a zda byla stažena z nabídky.</p></div>
+        <div><h3>Požadavky na školu</h3><p>Potřebné agendy, webové rozhraní a oprávnění, která modul definuje.</p></div>
+      </div>
+    </section>
+  </>}
+</Page>
+
+<script src="../scripts/filters.ts"></script>

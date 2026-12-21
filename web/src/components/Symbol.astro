@@ -1,0 +1,16 @@
+---
+interface Props {fork: boolean; web: boolean}
+const {fork,web} = Astro.props;
+---
+<span class="symbol" aria-hidden="true">
+  <svg viewBox="0 0 24 24">
+    {fork ? <>
+      <path d="M6 6v3c0 3 6 2 6 6v3m6-12v3c0 3-6 2-6 6"/>
+      <circle cx="6" cy="4" r="2"/><circle cx="18" cy="4" r="2"/><circle cx="12" cy="20" r="2"/>
+    </> : web ? <>
+      <rect x="2.5" y="4" width="19" height="16" rx="3"/><path d="M3 9h18M9 10v10"/>
+    </> : <>
+      <ellipse cx="12" cy="5.5" rx="8" ry="3.5"/><path d="M4 5.5v13c0 4.7 16 4.7 16 0v-13M4 12c0 4.7 16 4.7 16 0"/>
+    </>}
+  </svg>
+</span>
