@@ -63,3 +63,10 @@ Při porovnání s předchozím katalogem musí zůstat každé vydání beze zm
 Formát 2 nahrazuje prázdný prototyp formátu 1 pro ukázky CSV. Původní ZIPy
 a zkušební indexy nejsou vydání modulů. Přes `--base` lze při přechodu přijmout
 pouze prázdný katalog starého formátu.
+
+## Rozsah automatické kontroly
+
+GitHub Actions ověřuje formát a lint skriptů a syntaxi JSON. Běh nemá
+přístup do soukromého repozitáře nástrojů. Před převzetím návrhu proveďte
+místně kontrolu typů a příkaz `check` s důvěryhodným základem a odpovídajícími
+verzemi bodu. Úspěšný běh CI sám o sobě nepotvrzuje kompatibilitu vydání.
