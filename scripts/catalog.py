@@ -1,82 +1,158 @@
-"""sestaveni navrhu katalogu z archivu dodanych spravcem"""
+"""sprava navrhu vydani komunitnich modulu bez spousteni jejich kodu"""
 
 import argparse
-import csv
-import json
 import sys
-from importlib.metadata import version
 from pathlib import Path
-from zipfile import BadZipFile
+from typing import Literal
 
-from bodx.bundle import read, write
-from bodx.contract import Contract, encode, unique_keys
-from bodx.registry import MAX_INDEX, Registry
-from pydantic import ValidationError
+from bodx import Release, Target
+from bodx.files import MAX_CATALOG, encode, load, read, write
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 CATALOG = Path(__file__).resolve().parents[1] / "catalog.json"
+Key = tuple[str, str]
 
 
-def header(contract: Contract) -> dict[str, object]:
-    return {
-        "format": 1,
-        "kit_version": version("bod-extension-kit"),
-        "contract_sha256": contract.digest,
-    }
+class Entry(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    status: Literal["unreviewed"]
+    release: Release
 
 
-def rebuild(base: Path, archives: list[Path]) -> bytes:
-    contract = Contract()
-    expected = header(contract)
-    previous = json.loads(
-        read(base, MAX_INDEX).decode("utf-8"), object_pairs_hook=unique_keys
-    )
-    if not isinstance(previous, dict):
-        raise ValueError("Chybí hlavička katalogu.")
-    entries = previous.pop("entries", None)
-    if not isinstance(entries, list) or encode(previous) != encode(expected):
-        raise ValueError("Nesouhlasí formát katalogu, verze bodx nebo otisk pravidel.")
+class Catalog:
+    def __init__(self) -> None:
+        self.entries: dict[Key, Entry] = {}
+        self.publishers: dict[str, str] = {}
 
-    # archivy vybira spravce, cesty nikdy neprebirame z metadat
-    registry = Registry(contract)
-    for archive in archives:
-        registry.add(archive)
-    registry.compare_entries(entries)
-    result = encode({**expected, "entries": registry.records()})
-    if len(result) > MAX_INDEX:
-        raise ValueError("Katalog překročil velikostní limit.")
-    return result
+    def add(self, entry: Entry) -> None:
+        release = entry.release
+        if release.key in self.entries:
+            raise ValueError(
+                f"Opakované vydání {release.identifier} {release.version}."
+            )
+        owner = self.publishers.setdefault(release.identifier, release.publisher)
+        if owner != release.publisher:
+            raise ValueError(f"Modul {release.identifier} má jiného vydavatele.")
+        self.entries[release.key] = entry
+
+    @classmethod
+    def read(cls, path: Path, *, base: bool = False) -> "Catalog":
+        data = load(path, MAX_CATALOG)
+        # prvni katalog byl prazdny a popisoval jen ukazky csv
+        if (
+            base
+            and set(data) == {"format", "kit_version", "contract_sha256", "entries"}
+            and type(data["format"]) is int
+            and data["format"] == 1
+            and data["entries"] == []
+        ):
+            return cls()
+        if (
+            set(data) != {"entries", "format"}
+            or type(data["format"]) is not int
+            or data["format"] != 2
+            or not isinstance(data["entries"], list)
+        ):
+            raise ValueError("Neznámý formát katalogu modulů.")
+        result = cls()
+        for item in data["entries"]:
+            result.add(Entry.model_validate(item))
+        return result
+
+    def preserve(self, base: "Catalog") -> None:
+        for key, entry in base.entries.items():
+            current = self.entries.get(key)
+            if current is None or current.model_dump(
+                exclude_unset=True
+            ) != entry.model_dump(exclude_unset=True):
+                raise ValueError(f"Vydání {key[0]} {key[1]} chybí nebo se změnilo.")
+
+    def validate(self, sources: list[Path]) -> None:
+        # kazde vydani overime v ramci stejne verze jadra
+        targets: dict[str, Target] = {}
+        for source in sources:
+            target = Target.read(source)
+            if target.version in targets:
+                raise ValueError(f"Opakovaný zdroj jádra {target.version}.")
+            targets[target.version] = target
+        groups: dict[str, list[Release]] = {}
+        for entry in self.entries.values():
+            release = entry.release
+            groups.setdefault(release.core_version, []).append(release)
+        for version, releases in groups.items():
+            if version not in targets:
+                raise ValueError(f"Doplňte --against pro jádro {version}.")
+            # pro kazde id vybereme nejnovejsi vydani, starsi dosadime po jednom
+            latest = {}
+            for release in sorted(releases, key=version_key):
+                latest[release.identifier] = release
+            target = targets[version]
+            target.check([item.manifest for item in latest.values()])
+            for release in releases:
+                if release is not latest[release.identifier]:
+                    selection = {**latest, release.identifier: release}
+                    target.check([item.manifest for item in selection.values()])
+
+    def build(self) -> bytes:
+        entries = [
+            self.entries[key].model_dump(exclude_unset=True)
+            for key in sorted(self.entries)
+        ]
+        return encode({"format": 2, "entries": entries}, MAX_CATALOG)
+
+
+def version_key(release: Release) -> tuple[int, ...]:
+    return tuple(map(int, release.version.split(".")))
 
 
 def arguments() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Správa místního katalogu profilů.")
+    parser = argparse.ArgumentParser(description="Registr komunitních modulů bodu.")
     commands = parser.add_subparsers(dest="command", required=True, title="Příkazy")
-    propose = commands.add_parser("propose", help="Sestavit návrh změny")
-    propose.add_argument("archives", type=Path, nargs="+", metavar="ARCHIV")
+    propose = commands.add_parser(
+        "propose", help="Přidat návrhy vydání do kopie katalogu"
+    )
+    propose.add_argument("releases", type=Path, nargs="+", metavar="VYDÁNÍ")
     propose.add_argument("--out", type=Path, required=True, metavar="SOUBOR")
-    check = commands.add_parser("check", help="Porovnat katalog s archivy")
-    check.add_argument("archives", type=Path, nargs="*", metavar="ARCHIV")
+    check = commands.add_parser("check", help="Ověřit katalog a zachování historie")
     check.add_argument("--catalog", type=Path, default=CATALOG, metavar="KATALOG")
-    check.add_argument("--base", type=Path, default=CATALOG, metavar="ZÁKLAD")
+    for command in (check, propose):
+        command.add_argument("--base", type=Path, default=CATALOG, metavar="ZÁKLAD")
+        command.add_argument(
+            "--against",
+            type=Path,
+            action="append",
+            default=[],
+            metavar="BOD",
+            help="Kořen bodu nebo jeho release.json",
+        )
     return parser.parse_args()
 
 
 def main() -> int:
     args = arguments()
     try:
+        base = Catalog.read(args.base, base=True)
         if args.command == "propose":
-            data = rebuild(CATALOG, args.archives)
-            args.out.parent.mkdir(parents=True, exist_ok=True)
-            write(args.out, data)
+            for path in args.releases:
+                base.add(Entry(status="unreviewed", release=Release.read(path)))
+            base.validate(args.against)
+            write(args.out, base.build())
             print(f"Návrh katalogu je v souboru {args.out}.")
         else:
-            data = rebuild(args.base, args.archives)
-            if read(args.catalog, MAX_INDEX) != data:
-                raise ValueError("Katalog neodpovídá sestavení z předaných archivů.")
-            print(f"Katalog odpovídá archivům. Počet vydání je {len(args.archives)}.")
+            catalog = Catalog.read(args.catalog)
+            catalog.preserve(base)
+            catalog.validate(args.against)
+            if read(args.catalog, MAX_CATALOG) != catalog.build():
+                raise ValueError("Katalog neodpovídá reprodukovatelnému sestavení.")
+            print(f"Katalog je v pořádku. Počet vydání je {len(catalog.entries)}.")
     except FileExistsError:
         print("Zvolte nový výstupní soubor.", file=sys.stderr)
-    except (ValidationError, UnicodeError, RecursionError, BadZipFile, csv.Error):
-        print("Neplatná deklarace, struktura archivu nebo ukázka.", file=sys.stderr)
+    except ValidationError as error:
+        issue = error.errors(include_input=False, include_url=False)[0]
+        field = ".".join(str(key) for key in issue["loc"])
+        print(f"Chybná metadata vydání v poli {field}.", file=sys.stderr)
+    except (AttributeError, KeyError, TypeError, RecursionError, UnicodeError):
+        print("Neplatná struktura katalogu nebo manifestu.", file=sys.stderr)
     except (OSError, ValueError) as error:
         print(f"Chyba při zpracování katalogu. {error}", file=sys.stderr)
     else:

@@ -1,69 +1,65 @@
-# Místní registr datových profilů bodu
+# Registr komunitních modulů bodu
 
-[Výchozí katalog](catalog.json) obsahuje jen metadata. Začíná prázdný.
-Příkaz `propose` sestaví ze zadaných archivů nový soubor k posouzení.
-Příkaz `check` zopakuje sestavení a porovná výsledek po bajtech.
-Žádný z příkazů nic nepublikuje ani neinstaluje do školy.
+[Kontrolovaný katalog](catalog.json) obsahuje návrhy vydání modulů.
+Každá položka nese původní manifest `module.json`, identifikátor vydavatele,
+verzi modulu a jádra, licenci, odkaz OCI s otiskem a stav `unreviewed`.
+Výchozí katalog je prázdný.
 
-## Příprava prostředí
+Registr používá stejné rozhraní jako [bodx](https://github.com/bodhq/extension-kit).
+Návrh neuděluje oprávnění a školní instalátor ho nenačítá. Informace o původu,
+licenci a obsahu artefaktu musí správce ověřit zvlášť.
 
-Použijte Python 3.12, uv a důvěryhodný instalační balíček `.whl` projektu
-`extension-kit`. Požadovanou verzi určuje `kit_version` v katalogu.
-V následujícím příkladu je v adresáři `../extension-kit/dist/` právě jeden
-takový soubor. Při instalaci z jiného místa zadejte cestu k němu.
+## Prostředí
+
+Použijte Python 3.12, Git a uv. Potřebujete právo číst soukromý repozitář
+`bodhq/extension-kit`. Příkaz `uv sync` načte přesnou revizi nástroje
+určenou v [pyproject.toml](pyproject.toml) i jeho závislosti z [uv.lock](uv.lock).
 
 ```sh
-uv venv --python 3.12
-uv pip install ../extension-kit/dist/*.whl
+uv sync --locked
 uv pip check
 .venv/bin/python scripts/catalog.py check
 ```
 
-Poslední příkaz platí pro prázdný katalog. Pro každé zapsané vydání předejte
-také odpovídající archiv. K běhu stačí nainstalovaný nástroj a tento repozitář.
+Poslední příkaz stačí pro prázdný katalog. Jinak zadejte přes `--against`
+zdrojový strom bodu nebo jeho důvěryhodný `release.json` pro každou verzi
+jádra v katalogu. Tyto cesty určuje správce. Registr nestahuje artefakty
+a nespouští kód modulů.
 
-## Návrh změny
+## Návrh vydání
 
-Pro první průchod lze vytvořit smyšlený profil. Příkazy spouštějte z kořene
-registru. Použijte nové výstupní cesty. Další vydání vyžaduje novou verzi.
+Nastavte `BOD` na cestu k cílové sestavě. Do `dist/incoming/` vložte pouze
+nové soubory JSON vytvořené příkazem `bodx pack`. Související moduly můžete
+předat společně. Původní položky zůstanou v návrhu. Výstupní soubor musí být nový.
 
 ```sh
-.venv/bin/bodx init demo/osoby dist/osoby --license LICENSE
-.venv/bin/bodx pack dist/osoby --out dist/archives
-.venv/bin/python scripts/catalog.py propose dist/archives/*.zip --out dist/candidate.json
-.venv/bin/python scripts/catalog.py check dist/archives/*.zip --catalog dist/candidate.json
+.venv/bin/python scripts/catalog.py propose dist/incoming/*.json \
+  --against "$BOD" --out dist/candidate.json
+.venv/bin/python scripts/catalog.py check --catalog dist/candidate.json --against "$BOD"
 ```
 
-Vždy zadejte všechny archivy včetně původních. Nástroj čte pouze cesty
-z příkazové řádky. Ověří verzi nástroje a SHA-256 pravidel importu, zopakuje
-vzorový převod a sestaví každý archiv znovu. Dvojice identifikátoru a verze
-musí být jedinečná. Dřívější vydání musí zůstat beze změny. Katalog má limit
-4 MiB a zaznamenává deklaraci, název archivu, jeho SHA-256, název souboru
-s licencí a stav `unreviewed`. Všechna vydání v jednom katalogu používají
-stejná pravidla importu.
+Příkaz kontroluje jedinečnost dvojice ID a verze i stálost vydavatele pro dané
+ID. Pro každou verzi jádra prověří společně nejnovější vydání všech modulů.
+Poté dosadí starší verze po jedné. Kontrola zahrnuje závislosti, cykly a kolize
+tabulek a oprávnění. Některé kombinace starších verzí tím zůstávají neověřené.
+Katalog má limit 8 MiB.
 
-Při kontrole změny už zapsané do `catalog.json` použijte jako základ
-důvěryhodnou předchozí verzi. V následujícím příkladu je na místní větvi
-`main` a návrh je v pracovní větvi.
+## Kontrola změny v Gitu
+
+Výchozí základ je pracovní `catalog.json`. Při kontrole už upraveného souboru
+předejte samostatný důvěryhodný základ. Následující příklad předpokládá,
+že poslední přijatý katalog je v místní větvi `main`.
 
 ```sh
 mkdir -p dist
 git show main:catalog.json > dist/base.json
-.venv/bin/python scripts/catalog.py check dist/archives/*.zip --base dist/base.json
-```
-
-Bez `--base` se starší vydání porovnávají s aktuálním `catalog.json`.
-Kontrola samotné pracovní kopie proto nedoloží zachování historie.
-Změnu verze nástroje nebo pravidel posuďte zvlášť. Před převzetím ověřte
-původ balíčku, licenci, názvy sloupců a celý obsah ukázky. Stav
-`unreviewed` neposkytuje souhlas k instalaci. Ukázky ponechte v `dist/`.
-
-## Kontroly před commitem
-
-```sh
+.venv/bin/python scripts/catalog.py check --against "$BOD" --base dist/base.json
 uvx ruff check scripts
 uvx ruff format --check scripts
 uvx mypy --python-executable .venv/bin/python scripts
 ```
 
-Spusťte také `check` nad příslušnými archivy podle postupu výše.
+Při porovnání s předchozím katalogem musí zůstat každé vydání beze změny.
+Formát 2 nahrazuje prázdný prototyp formátu 1 pro ukázky CSV. Původní ZIPy
+a zkušební indexy nejsou vydání modulů. Přes `--base` lze při přechodu přijmout
+pouze prázdný katalog starého formátu.
