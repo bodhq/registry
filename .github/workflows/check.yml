@@ -8,9 +8,6 @@ on:
       bod:
         description: Revize bodhq/bod
         required: true
-      site:
-        description: Revize bodhq/bodhq.cz
-        required: true
 
 permissions:
   contents: read
@@ -54,7 +51,7 @@ jobs:
         with:
           repository: bodhq/bod
           ref: ${{ inputs.bod }}
-          path: consumers/bod
+          path: bod-source
           sparse-checkout: |
             apps/web/src/application/module-library
             apps/docs
@@ -62,18 +59,10 @@ jobs:
             apps/web/public/fonts
             packages/core-web/src/ui
           persist-credentials: false
-      - uses: actions/checkout@v7
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          repository: bodhq/bodhq.cz
-          ref: ${{ inputs.site }}
-          path: consumers/site
-          sparse-checkout: src/content
-          persist-credentials: false
       - if: github.event_name == 'workflow_dispatch'
         run: |
-          uv run --no-project python scripts/contracts.py --bod consumers/bod --site consumers/site
-          uv run --no-project python scripts/docs_theme.py --bod consumers/bod
+          uv run --no-project python scripts/contracts.py --bod bod-source
+          uv run --no-project python scripts/docs_theme.py --bod bod-source
       - uses: actions/upload-artifact@v7
         with:
           name: community-index-${{ github.sha }}

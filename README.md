@@ -176,19 +176,19 @@ do `web/src/site.css`. Soubory ve `web/src/vendor/bod/` neupravujte ručně.
 
 ## Kontrola napříč repozitáři
 
-Po převzetí `public.json` do bodu a synchronizaci prezentačního webu zadejte
-cesty k oběma pracovním kopiím. Příkaz porovná obsah vydání a shodu obou
-validátorů. Z cílových stromů pouze čte soubory.
+Po převzetí `public.json` do školní aplikace porovnejte přehled s registrem.
+Z pracovní kopie bodu se čtou pouze data. Prezentační web bodhq.cz má
+vlastní přehled školních agend a plánů, vydání modulů nepřebírá.
 
 ```sh
-python3 scripts/contracts.py --bod "$BOD" --site "$SITE"
+python3 scripts/contracts.py --bod "$BOD"
 ```
 
 GitHub Actions ověřuje Ruff, zámek uv, připnuté revize, zachování historie
 a reprodukovatelnost veřejného přehledu. Do samostatných artefaktů uloží
 `public.json` a sestavený web. Nasazení se nespouští.
-Ruční běh `Check` navíc porovná zadané revize obou veřejných repozitářů
-a ověří shodu podkladů s dokumentací bodu. Pro opakovatelnou kontrolu zadejte celé otisky commitů.
+Ruční běh `Check` navíc porovná přehled se zadanou revizí bodu
+a ověří shodu podkladů s dokumentací bodu. Pro opakovatelnou kontrolu zadejte celý otisk commitu.
 Běh nemá přístup do soukromého repozitáře nástrojů. Před převzetím návrhu
 proveďte místně ještě mypy a `catalog.py check` s důvěryhodným základem
 a odpovídajícími verzemi bodu.
