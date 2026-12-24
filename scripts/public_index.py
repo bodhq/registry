@@ -174,7 +174,9 @@ def render(catalog: Document, decisions: Document, base: Path | None) -> bytes:
     visible: dict[tuple[str, str], Document] = {}
     for decision in history:
         fields = {"id", "version", "sha256", "status"}
-        if "listing" in decision and decision["status"] == "listed":
+        if decision["status"] == "listed":
+            if "listing" not in decision:
+                raise ValueError("Zveřejnění vyžaduje schválenou adresu a popis.")
             listing(items[(decision["id"], decision["version"])], decision["listing"])
             fields.add("listing")
         if set(decision) != fields:

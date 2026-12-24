@@ -83,7 +83,7 @@ přehledu o jednu. Formát přehledu je nezávislý na verzi nástroje a katalog
    Nástroj porovná otisk a verzi s údaji z `bodx pack`. Z anotací
    `org.opencontainers.image.source`, `org.opencontainers.image.description`
    a `org.opencontainers.image.version` převezme adresu repozitáře, krátký
-   popis a verzi. Je-li uvedena anotace `org.opencontainers.image.licenses`,
+   popis a verzi. Povinná anotace `org.opencontainers.image.licenses`
    musí odpovídat licenci vydání. Pro odvozený modul doplňte k příkazu
    `listing.py` volbu `--fork-of` s HTTPS adresou původního repozitáře.
 
