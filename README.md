@@ -9,6 +9,17 @@ Registr používá stejné rozhraní jako [bodx](https://github.com/bodhq/extens
 Návrh neuděluje oprávnění a školní instalátor ho nenačítá. Informace o původu,
 licenci a obsahu artefaktu musí správce ověřit zvlášť.
 
+## Převzetí vydání bodx
+
+Ověřte původ artefaktu pro vybraný commit a jeho kontrolní součty. Po změně
+revize a verze v `pyproject.toml` obnovte zámek příkazem `uv lock`.
+Spusťte `python3 scripts/contracts.py --kit-lock ../release/uv.lock`.
+Kontrola porovná verzi bodx a zdroj i verzi sdíleného validátoru.
+U staršího vydání lze zámek získat příkazem
+`git -C ../extension-kit show <commit>:uv.lock > /tmp/bodx-release.lock`
+a předat tuto cestu. Shoda verzí sama nepotvrzuje původ vydání.
+Převzetí katalogu školou se kontroluje samostatně přes `--bod` a `--site`.
+
 ## Prostředí
 
 Použijte Python 3.12, Git a uv. Potřebujete právo číst soukromý repozitář
