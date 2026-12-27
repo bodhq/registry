@@ -122,7 +122,14 @@ def main() -> None:
         metavar="STORE",
         help="Spustit kontrolu Pythonu v Dockeru a uložit sestavu",
     )
+    parser.add_argument(
+        "--probe",
+        action="store_true",
+        help="Při synchronizaci ověřit uložené balíčky v Dockeru",
+    )
     args = parser.parse_args()
+    if args.probe and not (args.sync and args.packages):
+        parser.error("--probe vyžaduje --sync a --packages.")
     if args.install and not args.verify:
         parser.error("--install vyžaduje --verify.")
     if args.sync:
@@ -131,12 +138,24 @@ def main() -> None:
             or args.select
             or args.empty
             or args.previous
-            or args.packages
+            or (args.packages and not args.probe)
         ):
             parser.error("--sync vyžaduje klíč školy a žádný výběr.")
         try:
-            paused = sync(args.sync, args.school_key, args.trust, args.source)
-            print("Sestava je pozastavená." if paused else "Sestava odpovídá katalogu.")
+            paused = sync(
+                args.sync,
+                args.school_key,
+                args.trust,
+                args.source,
+                Target.read(args.against),
+                args.packages,
+            )
+            if paused:
+                if args.probe:
+                    parser.error("Sestava je pozastavená.")
+                print("Sestava je pozastavená.")
+            else:
+                print("Sestava odpovídá katalogu.")
         except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
             parser.error(str(error))
         return

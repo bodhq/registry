@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from catalog import Catalog
 from listing import proposal
 from provenance import verify_signature
 from public_index import LIMIT, ROOT, Document, encode, read, releases, render, rows
@@ -20,6 +21,9 @@ def verified_releases(
     catalog = read(source / "catalog.json")
     decisions = read(source / "decisions.json")
     result = render(catalog, decisions, base)
+    # navrh nesmi splnit zavislost verejneho vydani
+    proposals = Catalog.parse(catalog)
+    active = Catalog()
     private = releases(catalog)
     history = {
         (row["id"], row["version"]): row for row in rows(decisions, "decisions", 1)
@@ -52,5 +56,7 @@ def verified_releases(
             != decision
         ):
             raise ValueError("Rozhodnutí neodpovídá ověřenému manifestu OCI.")
+        active.add(proposals.entries[key])
         available[item["id"] + "@" + item["version"]] = release
+    active.validate([])
     return result, available

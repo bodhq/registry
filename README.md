@@ -38,10 +38,22 @@ uv pip check
 .venv/bin/python scripts/catalog.py check
 ```
 
-Poslední příkaz stačí pro prázdný katalog. Jinak zadejte přes `--against`
-zdrojový strom bodu nebo jeho důvěryhodný `release.json` pro každou verzi
-jádra v katalogu. Tyto cesty určuje správce. Registr nestahuje artefakty
-a nespouští kód modulů.
+Katalog používá referenční manifesty v `targets/`. Správce je přebírá jednou
+pro každou podporovanou verzi jádra. Zvolte prověřený commit bodu a zkontrolujte
+změnu referenčních dat odděleně od návrhů autorů.
+
+```sh
+uv run --locked python scripts/targets.py --bod "$BOD" --revision "$REVISION"
+```
+
+Příkaz čte manifesty přímo z úplného otisku commitu. Nezahrnuje místní změny
+a odmítne přepsat již uloženou verzi jiným obsahem. Parametr `--against`
+u `catalog.py` umožňuje samostatnou kontrolu nad jinou sestavou.
+Veřejný index, web a podklady pro školy vždy používají reference správce.
+Každá aktivní závislost musí být součástí jádra nebo mít zařazené vydání
+pro danou verzi jádra. Při stažení poslední použitelné závislosti současně
+stáhněte dotčená vydání. Škola ověřuje konkrétní výběr znovu proti vlastní
+sestavě. Kontrola manifestů nespouští kód autora a nedokládá funkčnost API.
 
 ## Návrh vydání
 
@@ -119,12 +131,12 @@ přehledu o jednu. Formát přehledu je nezávislý na verzi nástroje a katalog
    adresář s přijatým katalogem a historií před změnou.
 
 ```sh
-python3 scripts/public_index.py --base "$BASE" --out dist/public.json
+uv run --locked python scripts/public_index.py --base "$BASE" --out dist/public.json
 diff -u public.json dist/public.json
 ```
 
 ```sh
-python3 scripts/public_index.py --base "$BASE"
+uv run --locked python scripts/public_index.py --base "$BASE"
 python3 scripts/contracts.py
 ```
 
@@ -136,8 +148,8 @@ podklady posouzení a neposouzené návrhy zůstávají uvnitř registru.
 
 ## Sestavení katalogu
 
-Použijte Python 3.12, Node.js podle `web/.nvmrc` a Corepack. Samostatný web
-nepotřebuje školní API ani přístup k nástrojům pro autory. Při kontrole
+Použijte Python 3.12, uv, Node.js podle `web/.nvmrc` a Corepack. Sestavení používá
+uzamčenou verzi bodx. Statický web nepotřebuje školní API. Při kontrole
 a sestavení `scripts/site_data.py` znovu vypočítá přehled, ověří jeho shodu
 s `public.json` a připraví data pro Astro Content Collections. Každé
 zveřejněné vydání musí mít schválený popis a odkazy.
@@ -154,14 +166,18 @@ corepack pnpm preview --host 127.0.0.1
 K nasazení slouží pouze obsah `web/dist/`. Podklady registru ani složku
 `web/.generated/` na hosting nekopírujte. Licenční texty jsou ve `web/public/assets/`.
 
+Příkaz `uv run --locked python tests/check_site.py` sestaví v dočasné složce
+dvě ukázkové stránky modulů včetně stažené verze. Kontrolu provádí i CI.
+Ukázkový index obsahuje pouze příznak náhledu a nelze ho převzít do školy.
+
 Pro oddělený místní náhled připravte v adresáři `DEMO` fiktivní
-`catalog.json`, `decisions.json` a odpovídající `public.json`. Používejte
+`catalog.json`, `decisions.json` a odpovídající `public.json`, doklady v `proofs/` a veřejné klíče ukázkových vydavatelů v `trust/`. Používejte
 domény končící na `.invalid`. Náhled je označený, nemá živé odkazy na
 ukázkové repozitáře a sestavuje se mimo výstup k nasazení. Následující
 příkazy spusťte z `web/`.
 
 ```sh
-python3 ../scripts/site_data.py --preview "$DEMO"
+uv run --project .. --locked python ../scripts/site_data.py --preview "$DEMO"
 corepack pnpm exec astro build --outDir ../dist/preview
 corepack pnpm catalog
 python3 -m http.server --bind 127.0.0.1 --directory ../dist/preview
@@ -226,7 +242,7 @@ veřejný index včetně stažení a metadata s podpisy pouze u aktivních vydá
 Před podpisem prověřte všechna zveřejňovaná pole včetně údajů z manifestů.
 
 ```sh
-python3 scripts/school_bundle.py --source . --trust trust --out "$PRIVATE/bundle.json"
+uv run --locked python scripts/school_bundle.py --source . --trust trust --out "$PRIVATE/bundle.json"
 ssh-keygen -Y sign -f "$CATALOG_KEY" -n bod-catalog-v1 "$PRIVATE/bundle.json"
 ```
 
@@ -310,3 +326,20 @@ review_pair --verify "$PRIVATE/plan.json" --school-key "$SCHOOL_KEY.pub" \
   Přehled se aktualizuje atomickou výměnou souboru `current.json`.
   Nesdílejte s hostitelem databázi, klíče, OCI ani Docker. Čas poslední
   kontroly není potvrzením, že zdrojový katalog byl nejnovější.
+
+### Opakovaná kontrola instalace
+
+Pro ověření po restartu přidejte k příkazu s `--sync` volby
+`--probe --packages "$LAYOUTS"`. Nástroj znovu porovná verzi jádra, závislosti,
+schválení školy, katalog a uložený balíček s ověřenými vrstvami OCI.
+Každý modul projde registrací v novém kontejneru bez sítě a svazků.
+Pozastavená sestava při této kontrole vrátí chybu. Běžné `--sync` žádný
+kód autora nespouští. Do školního procesu se dynamicky neimportuje Python
+ani web třetí strany. Přístup k živým údajům a provoz samostatných úloh
+vyžadují zvláštní rozhraní.
+
+Pro zkoušku v dočasné škole použijte po přípravě obrazu bodx
+`uv run --locked python tests/check_install.py --against "$BOD"`.
+Volby `--build ADRESÁŘ --version VERZE` umožní použít vlastní místní
+sestavení místo generované knihovny. Podpisy, ukázková licence MIT a místní
+adresy slouží pouze pro tento test. Nic se nezveřejňuje.

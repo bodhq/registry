@@ -1,95 +1,19 @@
 """fiktivni vydavatele a docasne klice bez publikace modulu."""
 
-import hashlib
 import importlib.util
 import json
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from listing import proposal
+from fixtures import SignedCatalog
 from public_index import encode
 from verified import verify_catalog
 
 
-class SignedCatalog(unittest.TestCase):
-    def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
-        self.trust = self.root / "trust"
-        self.trust.mkdir()
-        self.key = self.trust / "demo"
-        for key in (self.key, self.root / "school"):
-            subprocess.run(
-                ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)],
-                check=True,
-            )
-        self.entries = []
-        self.history = []
-        self.add("library", "1.0.0")
-
-    def add(self, name, version, requires=(), permissions=None):
-        prefix = "org.opencontainers.image."
-        manifest = encode(
-            {
-                "schemaVersion": 2,
-                "mediaType": "application/vnd.oci.image.manifest.v1+json",
-                "annotations": {
-                    prefix + "licenses": "MIT",
-                    prefix + "version": version,
-                    prefix + "source": "https://example.org/demo/" + name,
-                    prefix + "description": "Ukázka",
-                },
-            }
-        )
-        release = {
-            "format": 1,
-            "publisher": "demo",
-            "version": version,
-            "core_version": "0.2.1",
-            "license": "MIT",
-            "artifact": "example.org/demo/"
-            + name
-            + "@sha256:"
-            + hashlib.sha256(manifest).hexdigest(),
-            "manifest": {
-                "format": 1,
-                "id": name,
-                "title": name,
-                "requires": list(requires),
-                "web": {"enabled": not requires},
-                "tables": [],
-                "permissions": permissions or {},
-            },
-        }
-        decision = proposal(release, manifest, None)
-        self.entries.append({"release": release, "status": "unreviewed"})
-        self.history.append(decision)
-        proof = self.root / "proofs" / decision["sha256"]
-        proof.mkdir(parents=True)
-        (proof / "manifest.json").write_bytes(manifest)
-        signature = subprocess.run(
-            ["ssh-keygen", "-Y", "sign", "-n", "bod-release-v1", "-f", str(self.key)],
-            input=encode(release),
-            capture_output=True,
-            check=True,
-        )
-        (proof / "release.sig").write_bytes(signature.stdout)
-        self.save()
-        return proof
-
-    def save(self):
-        (self.root / "catalog.json").write_bytes(
-            encode({"format": 2, "entries": self.entries})
-        )
-        (self.root / "decisions.json").write_bytes(
-            encode({"format": 1, "decisions": self.history})
-        )
-
+class Provenance(SignedCatalog):
     def test_export_only_listed(self):
         from school_bundle import export
 
@@ -110,6 +34,45 @@ class SignedCatalog(unittest.TestCase):
         second = self.root / "updated.json"
         export(self.root, second, self.trust)
         self.assertEqual(json.loads(second.read_bytes())["records"], {})
+
+    def test_reference_contract(self):
+        self.add("science_lab", "1.2.0", ["school"])
+        data = json.loads(verify_catalog(self.root, None, self.trust))
+        self.assertEqual(
+            {row["id"] for row in data["releases"]}, {"library", "science_lab"}
+        )
+
+    def test_multiple_publishers(self):
+        self.add("science_lab", "1.2.0", ["library", "school"], publisher="studio")
+        result = json.loads(verify_catalog(self.root, None, self.trust))
+        self.assertEqual(
+            {row["publisher"] for row in result["releases"]}, {"studio", "demo"}
+        )
+        (self.trust / "studio.pub").write_bytes((self.trust / "demo.pub").read_bytes())
+        with self.assertRaises(ValueError):
+            verify_catalog(self.root, None, self.trust)
+
+    def test_publisher_change(self):
+        self.add("library", "2.0.0", publisher="studio")
+        with self.assertRaises(ValueError):
+            verify_catalog(self.root, None, self.trust)
+
+    def test_builtin_collision(self):
+        self.add("school", "1.0.0")
+        with self.assertRaisesRegex(ValueError, "Identifikátor"):
+            verify_catalog(self.root, None, self.trust)
+
+    def test_unlisted_dependency(self):
+        self.add("helper", "1.0.0", ["library"])
+        self.history.pop(0)
+        self.save()
+        with self.assertRaisesRegex(ValueError, "library"):
+            verify_catalog(self.root, None, self.trust)
+
+    def test_unknown_core(self):
+        self.add("other", "2.0.0", core="99.0.0")
+        with self.assertRaisesRegex(ValueError, "99.0.0"):
+            verify_catalog(self.root, None, self.trust)
 
     def test_signature_and_manifest(self):
         proof = self.add("helper", "1.0.0", ["library"])
