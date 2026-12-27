@@ -30,10 +30,10 @@
     "web/src/vendor/bod/logo-white.svg": "05e600a8ba22b60acb873883e87b590ebfa517afae62e6e9519cf420faee39e4",
     "web/src/vendor/bod/tokens.css": "d21fec5b8d0c1bad57bc54908c7405710a87a0fef1f50c930a653764d19f096f",
     "web/public/fonts/plus-jakarta-sans.ttf": "89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8",
-    "web/public/assets/favicon.svg": "9673d8b45af0d93c4b143068a816292118631aeaaad1463413e6ed2e05ef733e",
-    "web/public/assets/favicon.png": "b9f42501f831d863c48baa6d059739e00ff5508e972c3a5fdfbabd09964e231e",
+    "web/public/assets/favicon.svg": "2f7b8a3872de1c471e17b7cc45bec3b68f1e9c06f6fb81e882d51435c3b99d7b",
+    "web/public/assets/favicon.png": "c64a22982896d683eb833fabf2e48482eecb0e17b82f79296ff8d259f7f634fc",
     "web/public/assets/apple-touch-icon.png": "470eeacba40e0070e6ecd1f197290d42c2f7c350cffe38ec7058cb3c3b581d5c",
-    "web/public/favicon.ico": "aecba9ba142ff7c703a3bee2978b98e9dc40ac6e1eb0bc15c5bc018515e3669c",
+    "web/public/favicon.ico": "d4e4b703c77fee4248b789610a65834172231b94c6d28fb5d1a350ce58ab86be",
     "web/src/vendor/bod/SearchHead.astro": "b9bc0fffc7528fcdd85c1bbd6fa9a14f150ab60cf321ccd70a92655a78f3706d",
     "web/scripts/seo.py": "cfbcd33e6ea97254c9319d4e2f8e156e3a928347fed133dd189edd609b6991c5"
   },
