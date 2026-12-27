@@ -6,6 +6,7 @@ from zipfile import ZipFile, ZipInfo
 
 SOURCES = (
     "form_session.py",
+    "form_worker.py",
     "job_form.py",
     "listing.py",
     "package_check.py",
