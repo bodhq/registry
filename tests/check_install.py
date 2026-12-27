@@ -6,7 +6,9 @@ import io
 import subprocess
 import sys
 import tempfile
+from http.client import HTTPConnection
 from pathlib import Path
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -34,6 +36,7 @@ def exercise(
     request: Path | None,
     expected: Path | None,
     against: Path,
+    check_form: bool,
 ) -> None:
     module = read(build / "module.json")
     name = module["id"]
@@ -184,6 +187,63 @@ def exercise(
     withdrawn.pop("listing")
     revoked = bundle([decision, withdrawn])
     if request and expected:
+        if check_form:
+            command = [
+                sys.executable,
+                "-I",
+                reviewer,
+                "--sync",
+                state,
+                "--source",
+                source,
+                "--against",
+                against,
+                "--school-key",
+                key,
+                "--trust",
+                trust,
+                "--packages",
+                packages,
+                "--form",
+                name + "@" + version,
+            ]
+            with subprocess.Popen(
+                command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            ) as process:
+                try:
+                    process.stdout.readline()
+                    url = urlsplit(process.stdout.readline().strip())
+                    if url.hostname != "127.0.0.1":
+                        raise AssertionError("Chybí místní formulář.")
+
+                    def submit(origin: str) -> int:
+                        connection = HTTPConnection(url.netloc, timeout=15)
+                        try:
+                            connection.request(
+                                "POST",
+                                url.path,
+                                "fields=a+b",
+                                {
+                                    "Origin": origin,
+                                    "Content-Type": "application/x-www-form-urlencoded",
+                                },
+                            )
+                            return connection.getresponse().status
+                        finally:
+                            connection.close()
+
+                    if submit("https://example.invalid") != 403:
+                        raise AssertionError("Přijat cizí původ.")
+                    if not sync(state, key, trust, revoked, target):
+                        raise AssertionError("Chybí odvolání.")
+                    if (
+                        submit("http://" + url.netloc) != 422
+                        or process.wait(timeout=10) == 0
+                    ):
+                        raise AssertionError("Odvolaná úloha byla přijata.")
+                finally:
+                    if process.poll() is None:
+                        process.kill()
         invoke(name + "@" + version, revoked, False)
     if not sync(state, key, trust, revoked, target) or view.exists():
         raise AssertionError("Odvolaná verze zůstala v přehledu.")
@@ -203,6 +263,7 @@ if __name__ == "__main__":
     parser.add_argument("--request", type=Path)
     parser.add_argument("--expected", type=Path)
     args = parser.parse_args()
+    args.check_form = not args.build
     if bool(args.request) != bool(args.expected):
         parser.error("Doplňte oba soubory úlohy.")
     with tempfile.TemporaryDirectory() as work:
@@ -234,7 +295,11 @@ if __name__ == "__main__":
             manifest["permissions"]["library.jobs.run"] = "Spočítat pole"
             path.write_bytes(encode(manifest))
             (project / "api/bod_library/job_v1.py").write_text(
-                'def run(request): return {"count": len(request["fields"])}\n'
+                "def run(request):\n"
+                '    if request == {"$bod":"form.v1"}:\n'
+                '        return {"format":"form.v1","inputs":{"fields":'
+                '{"type":"identifiers","label":"Fields"}},"outputs":{"count":"Count"}}\n'
+                '    return {"count": len(request["fields"])}\n'
             )
             args.request = root / "input"
             args.request.write_bytes(encode({"fields": ["a", "b"]}))
@@ -252,4 +317,5 @@ if __name__ == "__main__":
             args.request,
             args.expected,
             args.against,
+            args.check_form,
         )

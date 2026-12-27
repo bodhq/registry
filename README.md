@@ -363,3 +363,44 @@ objektu JSON. Používejte výhradně nesenzitivní data bez osobních údajů
 a přístupových klíčů. Každý směr má limit 256 KiB. Výsledek se uloží do
 nového souboru přístupného jen vlastníkovi. Jeho obsah považujte za
 nedůvěryhodný a před použitím jej ověřte proti schématu úlohy.
+
+### Jednorázový formulář správce
+
+U schválených úloh s podporou `form.v1` lze místo souborů otevřít místní
+formulář. Příkaz spusťte na svém počítači s Dockerem a důvěryhodným
+prohlížečem. Nepřesměrovávejte port, nesdílejte odkaz ani výstup terminálu.
+
+```sh
+"$PYTHON" -I "$REVIEWER" --against "$BOD" --source "$CATALOG" \
+  --trust "$TRUST" --school-key "$SCHOOL_KEY.pub" --sync "$STORE" \
+  --packages "$LAYOUTS" --form "$SELECTION"
+```
+
+Odkaz platí na 127.0.0.1 nejvýše pět minut a přijme jedno platné odeslání.
+Při odeslání nástroj znovu prověří souhlas, místní katalog a balíčky.
+Podpisy aktualizujte spolu s katalogem. Výsledek se zobrazí jako text.
+Obsah i popisky pocházejí od vydavatele. Nevkládejte osobní údaje ani hesla.
+Nástroj neotevírá webový balíček autora a nepřipojuje se ke školnímu API.
+
+#### Rozhraní pro autory
+
+Nástroj pošle úloze v samostatném kontejneru `{"$bod":"form.v1"}`.
+Odpovědí je popis nejvýše 12 vstupů a 12 výstupů, například
+
+```json
+{
+  "format": "form.v1",
+  "inputs": {
+    "group": {"label": "Skupina", "choices": ["A", "B"]},
+    "fields": {"label": "Názvy", "type": "identifiers"}
+  },
+  "outputs": {"count": "Počet názvů"}
+}
+```
+
+Volby obsahují 1 až 64 identifikátorů. Seznam přijme 1 až 512 identifikátorů
+oddělených mezerami nebo čárkami. Platí výraz `[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}`.
+Po odeslání přijde do nového kontejneru například
+`{"group":"A","fields":["a","b"]}`. Úloha vrátí přesně deklarované klíče,
+zde `{"count":2}`. Hodnotou může být celé číslo, krátký text do 80 znaků
+nebo seznam až 512 takových hodnot. Platí i celkový limit zprávy 256 KiB.

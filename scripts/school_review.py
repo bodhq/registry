@@ -9,6 +9,7 @@ from pathlib import Path
 
 from bodx import Release, Target
 from bodx.files import load
+from form_session import serve
 from package_check import verify_package
 from provenance import verify_signature
 from public_index import Document, encode, read
@@ -129,11 +130,18 @@ def main() -> None:
         action="store_true",
         help="Při synchronizaci ověřit uložené balíčky v Dockeru",
     )
+    parser.add_argument(
+        "--form", metavar="ID@VERSION", help="Otevřít jednorázový místní formulář"
+    )
     parser.add_argument("--job", metavar="ID@VERSION")
     parser.add_argument("--input", type=Path)
     parser.add_argument("--result", type=Path)
     args = parser.parse_args()
     has_job = any(v is not None for v in (args.job, args.input, args.result))
+    if args.form is not None and (
+        not args.form or has_job or args.probe or not args.sync or not args.packages
+    ):
+        parser.error("Použijte --form s --sync a --packages samostatně.")
     if has_job and (
         args.probe
         or not all((args.sync, args.packages, args.job, args.input, args.result))
@@ -151,10 +159,32 @@ def main() -> None:
             or args.select
             or args.empty
             or args.previous
-            or (args.packages and not (args.probe or args.job))
+            or (args.packages and not (args.probe or args.job or args.form))
         ):
             parser.error("--sync vyžaduje klíč školy a žádný výběr.")
         try:
+            if args.form:
+
+                def execute(request: Document) -> Document:
+                    task = Job(args.form, request)
+                    paused = sync(
+                        args.sync,
+                        args.school_key,
+                        args.trust,
+                        args.source,
+                        Target.read(args.against),
+                        args.packages,
+                        job=task,
+                    )
+                    if paused or task.result is None:
+                        raise ValueError("Úloha není dostupná.")
+                    response = json.loads(task.result)
+                    if not isinstance(response, dict):
+                        raise ValueError("Chybná odpověď úlohy.")
+                    return response
+
+                serve(args.form, execute)
+                return
             job = Job(args.job, load(args.input)) if args.job else None
             paused = sync(
                 args.sync,
