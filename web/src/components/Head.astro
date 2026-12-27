@@ -1,0 +1,14 @@
+---
+import { preview } from "../../.generated/mode.json";
+import authors from "../cards/authors.jpg";
+import registry from "../cards/registry.jpg";
+import SearchHead from "../vendor/bod/SearchHead.astro";
+import { modules } from "../catalog";
+import { cardPath } from "../module-card";
+
+const item = Astro.params.publisher ? (await modules()).find(({ id }) => id === Astro.params.id) : undefined;
+const authorGuide = Astro.locals.starlightRoute.id === "authors";
+const image = item ? cardPath(item.current) : authorGuide ? authors.src : registry.src;
+const alt = item ? `${item.current.title} · ${item.current.publisher}` : authorGuide ? "bod – Vývoj modulů" : "bod – Moduly";
+---
+<SearchHead siteName="Moduly bodu" section="Komunitní moduly" {image} {alt} {preview} />

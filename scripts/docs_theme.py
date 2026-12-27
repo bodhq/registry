@@ -19,6 +19,8 @@ def sources(bod: Path) -> dict[Path, bytes]:
             raise ValueError(f"Verze {name} se liší od dokumentace bodu.")
 
     files = {
+        Path("scripts/seo.py"): DOCS / "scripts/seo.py",
+        VENDOR / "SearchHead.astro": DOCS / "src/components/SearchHead.astro",
         VENDOR / "tokens.css": UI / "styles/tokens.css",
         VENDOR / "buttons.css": UI / "styles/buttons.css",
         VENDOR / "button-interactions.ts": UI / "actions/button-interactions.ts",
@@ -26,6 +28,9 @@ def sources(bod: Path) -> dict[Path, bytes]:
         VENDOR / "logo-white.svg": PUBLIC / "brand/logo-white.svg",
         Path("public/assets/OFL.txt"): PUBLIC / "fonts/OFL.txt",
         Path("public/assets/bod-license.txt"): Path("LICENSE"),
+        Path("public/favicon.ico"): PUBLIC / "favicon.ico",
+        Path("public/assets/favicon.png"): PUBLIC / "brand/favicon.png",
+        Path("public/assets/apple-touch-icon.png"): PUBLIC / "brand/apple-touch-icon.png",
         Path("public/assets/favicon.svg"): PUBLIC / "brand/favicon.svg",
         Path("public/fonts/plus-jakarta-sans.ttf"): PUBLIC
         / "fonts/plus-jakarta-sans.ttf",

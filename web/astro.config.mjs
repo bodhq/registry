@@ -1,5 +1,12 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
+
+function asset(path) {
+  const sha = createHash("sha256").update(readFileSync(`public${path}`)).digest("hex");
+  return `${path}?v=${sha.slice(0, 12)}`;
+}
 
 export default defineConfig({
   site: "https://registry.bodhq.cz",
@@ -36,7 +43,7 @@ export default defineConfig({
       title: "Registr bod",
       defaultLocale: "root",
       locales: { root: { label: "Čeština", lang: "cs" } },
-      favicon: "/assets/favicon.svg",
+      favicon: asset("/assets/favicon.svg"),
       pagefind: false,
       credits: false,
       pagination: false,
@@ -47,12 +54,16 @@ export default defineConfig({
       ],
       customCss: ["./src/vendor/bod/docs.css", "./src/site.css"],
       components: {
+        Head: "./src/components/Head.astro",
         SiteTitle: "./src/components/SiteTitle.astro",
         SocialIcons: "./src/components/SocialIcons.astro",
         Footer: "./src/components/Footer.astro",
         Hero: "./src/components/Hero.astro",
       },
       head: [
+        { tag: "link", attrs: { rel: "icon", href: asset("/assets/favicon.png"), type: "image/png", sizes: "32x32" } },
+        { tag: "link", attrs: { rel: "shortcut icon", href: asset("/favicon.ico") } },
+        { tag: "link", attrs: { rel: "apple-touch-icon", href: asset("/assets/apple-touch-icon.png"), sizes: "180x180" } },
         { tag: "meta", attrs: { name: "referrer", content: "no-referrer" } },
       ],
     }),

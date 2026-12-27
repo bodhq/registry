@@ -69,6 +69,7 @@ jobs:
           sparse-checkout: |
             apps/web/src/application/module-library
             apps/docs
+            apps/web/public/favicon.ico
             apps/web/public/brand
             apps/web/public/fonts
             packages/core-web/src/ui
@@ -94,6 +95,7 @@ jobs:
           uv run --project .. --locked python ../tests/check_site.py
           corepack pnpm check
           corepack pnpm build
+          python3 scripts/seo.py dist
           cmp ../public.json dist/public.json
       - uses: actions/upload-artifact@v7
         with:
