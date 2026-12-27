@@ -5,6 +5,8 @@ from pathlib import Path
 from zipfile import ZipFile, ZipInfo
 
 SOURCES = (
+    "form_session.py",
+    "job_form.py",
     "listing.py",
     "package_check.py",
     "provenance.py",
