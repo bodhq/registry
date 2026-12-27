@@ -145,7 +145,8 @@ def sync(
                     [Release.model_validate(item).manifest for item in modules.values()]
                 )
             selection = {name + "@" + r["version"] for name, r in modules.items()}
-            public, available = receive(bundle, trust, selection)
+            official: set[str] = set()
+            public, available = receive(bundle, trust, selection, official=official)
             advance(db, json.loads(public)["revision"], digest(public))
         except (ValueError, OSError, KeyError, TypeError):
             output.unlink(missing_ok=True)
@@ -207,6 +208,8 @@ def sync(
                         "id": name,
                         "version": release["version"],
                         "title": release["manifest"]["title"],
+                        "publisher": release["publisher"],
+                        "official": name + "@" + release["version"] in official,
                     }
                     for name, release in modules.items()
                 ],

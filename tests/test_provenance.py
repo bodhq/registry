@@ -177,3 +177,47 @@ class Provenance(SignedCatalog):
         (self.root / "catalog.json").unlink()
         with self.assertRaisesRegex(ValueError, "běžný soubor"):
             plan(["library@1.0.0"], initial)
+
+
+class OfficialPublisher(SignedCatalog):
+    def test_requires_an_independent_organization_key(self):
+        from shutil import copyfile
+
+        from school_bundle import export, receive
+
+        (self.trust / "bodhq").hardlink_to(self.key)
+        pin = self.trust / "bodhq.pub"
+        copyfile(self.trust / "demo.pub", pin)
+        self.add("helper", "1.0.0", publisher="bodhq")
+        bundle = self.root / "signed.json"
+        export(self.root, bundle, self.trust)
+        subprocess.run(
+            [
+                "ssh-keygen",
+                "-q",
+                "-Y",
+                "sign",
+                "-n",
+                "bod-catalog-v1",
+                "-f",
+                self.root / "school",
+                bundle,
+            ],
+            check=True,
+        )
+        copyfile(self.root / "school.pub", self.trust / "catalog.pub")
+        authors = self.trust / "authors"
+        authors.mkdir()
+        for name in ("demo", "bodhq"):
+            copyfile(pin, authors / (name + ".pub"))
+        selected = {"library@1.0.0", "helper@1.0.0"}
+        official = set()
+        pin.unlink()
+        receive(bundle, self.trust, selected, official=official)
+        self.assertFalse(official)
+        copyfile(self.trust / "studio.pub", pin)
+        with self.assertRaises(ValueError):
+            receive(bundle, self.trust, selected, official=official)
+        copyfile(self.trust / "demo.pub", pin)
+        receive(bundle, self.trust, selected, official=official)
+        self.assertEqual(official, {"helper@1.0.0"})

@@ -26,7 +26,7 @@ def export(source: Path, destination: Path, trust: Path) -> None:
 
 
 def receive(
-    source: Path, trust: Path, selected: set[str]
+    source: Path, trust: Path, selected: set[str], *, official: set[str] | None = None
 ) -> tuple[bytes, dict[str, Document]]:
     bundle = read(source)
     raw = encode(bundle)
@@ -62,6 +62,17 @@ def receive(
             trust / "authors" / (item["publisher"] + ".pub"),
             "bod-release-v1",
         )
+        # oznaceni vyzaduje jeste nezavisle dodany klic organizace
+        pin = trust / "bodhq.pub"
+        if item["publisher"] == "bodhq" and pin.exists():
+            verify_signature(
+                encode(release),
+                entry["signature"].encode("ascii"),
+                pin,
+                "bod-release-v1",
+            )
+            if official is not None:
+                official.add(key)
     if (
         set(available) != set(records)
         or index["format"] != 1

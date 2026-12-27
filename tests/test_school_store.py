@@ -39,6 +39,7 @@ class Store(unittest.TestCase):
             "version": "1.0.0",
             "manifest": {"title": "Knihovna"},
             "artifact": "abc",
+            "publisher": "demo",
         }
         plan = encode({"core": "0.2.1", "modules": {"library": self.release}})
         signed = self.root / "plan"
@@ -79,7 +80,12 @@ class Store(unittest.TestCase):
     def test_withdrawal_is_sticky(self):
         self.assertFalse(self.refresh(1))
         data = json.loads(self.output.read_bytes())
-        self.assertEqual(list(data["modules"][0].keys()), ["id", "title", "version"])
+        self.assertEqual(
+            list(data["modules"][0].keys()),
+            ["id", "official", "publisher", "title", "version"],
+        )
+        self.assertFalse(data["modules"][0]["official"])
+        self.assertEqual(data["modules"][0]["publisher"], "demo")
         self.assertTrue(self.refresh(2, False))
         self.assertFalse(self.output.exists())
         with self.assertRaises(ValueError):
