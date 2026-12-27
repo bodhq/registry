@@ -8,6 +8,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from http.client import HTTPConnection
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -39,6 +40,7 @@ def exercise(
     expected: Path | None,
     against: Path,
     check_form: bool,
+    on_worker_ready: Callable[[Path, Path], None] | None = None,
 ) -> None:
     module = read(build / "module.json")
     name = module["id"]
@@ -185,7 +187,8 @@ def exercise(
         if load(output) != load(expected) or output.stat().st_mode & 0o077:
             raise AssertionError("Chybná odpověď nebo oprávnění výsledku.")
         output.unlink()
-        if check_form:
+        summary_job = load(request).get("$bod") == "record-summary.v1"
+        if check_form or summary_job:
             worker_dir = root / "worker"
             worker_dir.mkdir(mode=0o700)
             command = [
@@ -214,6 +217,8 @@ def exercise(
                     if not worker.stdout.readline():
                         raise AssertionError("Školní služba není dostupná.")
                     current = read(view)
+                    if on_worker_ready:
+                        on_worker_ready(view, worker_dir)
 
                     def exchange(**changes):
                         packet = {
@@ -223,6 +228,8 @@ def exercise(
                             "values": None,
                             **changes,
                         }
+                        if "record_summary" in changes:
+                            del packet["values"]
                         with socket.socket(socket.AF_UNIX) as client:
                             client.settimeout(100)
                             client.connect(str(worker_dir / (name + ".sock")))
@@ -236,11 +243,18 @@ def exercise(
                         or exchange(values={"other": "a"})
                     ):
                         raise AssertionError("Služba přijala neplatné zadání.")
+                    counts = dict(records=4, students=2, placements=3)
+                    if exchange(record_summary=dict(counts, student_id="test")):
+                        raise AssertionError("Služba přijala další pole.")
+                    if json.loads(exchange(record_summary=counts)) != {
+                        "status": "overlap"
+                    }:
+                        raise AssertionError("Souhrn neodpovídá zadání.")
                     if json.loads(exchange())["format"] != "form.v1":
                         raise AssertionError("Chybí formulář.")
-                    if json.loads(exchange(values={"fields": "a b"}))["data"] != load(
-                        expected
-                    ):
+                    if check_form and json.loads(exchange(values={"fields": "a b"}))[
+                        "data"
+                    ] != load(expected):
                         raise AssertionError("Výsledek úlohy nesouhlasí.")
                 finally:
                     worker.terminate()
@@ -437,6 +451,10 @@ if __name__ == "__main__":
                 '    if request == {"$bod":"form.v1"}:\n'
                 '        return {"format":"form.v1","inputs":{"fields":'
                 '{"type":"identifiers","label":"Fields"}},"outputs":{"count":"Count"}}\n'
+                '    if request.get("$bod") == "record-summary.v1":\n'
+                "        assert set(request)=="
+                '{"$bod","records","students","placements"}\n'
+                '        return {"status":"overlap"}\n'
                 '    return {"count": len(request["fields"])}\n'
             )
             args.request = root / "input"

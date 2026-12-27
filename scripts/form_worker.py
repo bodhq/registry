@@ -24,12 +24,11 @@ def handle(
     schema: Document,
 ) -> bytes:
     request = json.loads(packet)
-    if not isinstance(request, dict) or set(request) != {
-        "school",
-        "plan",
-        "selection",
-        "values",
-    }:
+    binding_keys = {"school", "plan", "selection"}
+    if not isinstance(request, dict) or set(request) not in (
+        binding_keys | {"values"},
+        binding_keys | {"record_summary"},
+    ):
         raise ValueError
     if (
         request["selection"] != selection
@@ -37,6 +36,25 @@ def handle(
         or request["plan"] != binding["plan"]
     ):
         raise ValueError
+    if "record_summary" in request:
+        counts = request["record_summary"]
+        if (
+            not isinstance(counts, dict)
+            or set(counts) != {"records", "students", "placements"}
+            or any(type(value) is not int for value in counts.values())
+            or not 0 <= counts["students"] <= counts["placements"] <= counts["records"]
+            or (counts["students"] == 0 and counts["records"] != 0)
+        ):
+            raise ValueError
+        # vazba instalace zustava v procesu spravce, modul dostane pouze pocty
+        outcome = execute({"$bod": "record-summary.v1", **counts})
+        if set(outcome) != {"status"} or outcome["status"] not in (
+            "empty",
+            "overlap",
+            "disjoint",
+        ):
+            raise ValueError
+        return encode(outcome)
     values = request["values"]
     if values is None:
         fresh = execute({"$bod": "form.v1"})

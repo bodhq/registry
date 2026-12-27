@@ -44,3 +44,42 @@ class JobForm(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 decode(self.schema, body)
+
+
+class SummaryWorker(unittest.TestCase):
+    def test_only_counts_cross_the_worker_boundary(self):
+        import json
+
+        from form_worker import handle
+
+        binding = {"school": "test-school", "plan": "test-plan"}
+        counts = {"students": 3, "records": 5, "placements": 4}
+        packet = {**binding, "selection": "sample@1.2.3", "record_summary": counts}
+        calls = []
+
+        def exchange(payload, output):
+            def execute(request):
+                calls.append(request)
+                return output
+
+            return handle(
+                json.dumps(payload).encode(), packet["selection"], binding, execute, {}
+            )
+
+        result = {"status": "overlap"}
+        self.assertEqual(json.loads(exchange(packet, result)), result)
+        for override in (
+            {"selection": "sample@1.0.0"},
+            {"school": "other"},
+            {"plan": "other"},
+            {"values": {}},
+            {"record_summary": counts | {"user": "test"}},
+            {"record_summary": counts | {"students": True}},
+            {"record_summary": counts | {"placements": 1}},
+        ):
+            with self.assertRaises(ValueError):
+                exchange(packet | override, result)
+        self.assertEqual(calls, [{"$bod": "record-summary.v1", **counts}])
+        for malformed in ({"status": "message"}, result | {"text": "extra"}):
+            with self.assertRaises(ValueError):
+                exchange(packet, malformed)
