@@ -11,6 +11,8 @@ from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from bodx import Target
+from bodx.files import load
+from build_reviewer import build as build_reviewer
 from listing import proposal
 from public_index import encode, read
 from school_bundle import export
@@ -24,7 +26,15 @@ def sign(file: Path, key: Path, namespace: str) -> None:
     )
 
 
-def exercise(root: Path, build: Path, target: Target, version: str) -> None:
+def exercise(
+    root: Path,
+    build: Path,
+    target: Target,
+    version: str,
+    request: Path | None,
+    expected: Path | None,
+    against: Path,
+) -> None:
     module = read(build / "module.json")
     name = module["id"]
     packages = root / "packages"
@@ -119,6 +129,48 @@ def exercise(root: Path, build: Path, target: Target, version: str) -> None:
         or read(view)["modules"][0]["id"] != name
     ):
         raise AssertionError("Chybí přehled instalace.")
+    if request and expected:
+        output = root / "result"
+        reviewer = root / "reviewer.pyz"
+        build_reviewer(reviewer)
+
+        def invoke(selection: str, catalog: Path, success: bool) -> None:
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "-I",
+                    reviewer,
+                    "--sync",
+                    state,
+                    "--source",
+                    catalog,
+                    "--against",
+                    against,
+                    "--school-key",
+                    key,
+                    "--trust",
+                    trust,
+                    "--packages",
+                    packages,
+                    "--job",
+                    selection,
+                    "--input",
+                    request,
+                    "--result",
+                    output,
+                ],
+                capture_output=True,
+            )
+            if (result.returncode == 0) != success or output.exists() != success:
+                raise AssertionError(
+                    f"Neočekávaný výsledek úlohy {selection}: {result.stderr!r}"
+                )
+
+        invoke(name + "@999.0.0", source, False)
+        invoke(name + "@" + version, source, True)
+        if load(output) != load(expected) or output.stat().st_mode & 0o077:
+            raise AssertionError("Chybná odpověď nebo oprávnění výsledku.")
+        output.unlink()
     if name in sys.modules or "bod_" + name in sys.modules:
         raise AssertionError("Hostitel načetl modul.")
     try:
@@ -130,10 +182,10 @@ def exercise(root: Path, build: Path, target: Target, version: str) -> None:
         raise AssertionError("Nekompatibilní jádro bylo přijato.")
     withdrawn = dict(decision, status="withdrawn")
     withdrawn.pop("listing")
-    if (
-        not sync(state, key, trust, bundle([decision, withdrawn]), target)
-        or view.exists()
-    ):
+    revoked = bundle([decision, withdrawn])
+    if request and expected:
+        invoke(name + "@" + version, revoked, False)
+    if not sync(state, key, trust, revoked, target) or view.exists():
         raise AssertionError("Odvolaná verze zůstala v přehledu.")
     try:
         sync(state, key, trust, source, target, packages)
@@ -148,7 +200,11 @@ if __name__ == "__main__":
     parser.add_argument("--against", type=Path, required=True)
     parser.add_argument("--build", type=Path)
     parser.add_argument("--version", default="0.1.0")
+    parser.add_argument("--request", type=Path)
+    parser.add_argument("--expected", type=Path)
     args = parser.parse_args()
+    if bool(args.request) != bool(args.expected):
+        parser.error("Doplňte oba soubory úlohy.")
     with tempfile.TemporaryDirectory() as work:
         root = Path(work)
         build = args.build
@@ -173,8 +229,27 @@ if __name__ == "__main__":
                 ],
                 check=True,
             )
+            path = project / "module.json"
+            manifest = read(path)
+            manifest["permissions"]["library.jobs.run"] = "Spočítat pole"
+            path.write_bytes(encode(manifest))
+            (project / "api/bod_library/job_v1.py").write_text(
+                'def run(request): return {"count": len(request["fields"])}\n'
+            )
+            args.request = root / "input"
+            args.request.write_bytes(encode({"fields": ["a", "b"]}))
+            args.expected = root / "expected"
+            args.expected.write_bytes(encode({"count": 2}))
             subprocess.run(
                 [*cli, "build", project, "--against", args.against, "--out", build],
                 check=True,
             )
-        exercise(root, build, Target.read(args.against), args.version)
+        exercise(
+            root,
+            build,
+            Target.read(args.against),
+            args.version,
+            args.request,
+            args.expected,
+            args.against,
+        )

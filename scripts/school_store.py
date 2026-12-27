@@ -6,6 +6,7 @@ import sqlite3
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from importlib import import_module
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -81,6 +82,13 @@ def advance(db: sqlite3.Connection, revision: int, snapshot: str) -> str | None:
     return str(current) if current else None
 
 
+@dataclass
+class Job:
+    selection: str
+    request: Document
+    result: bytes | None = None
+
+
 def sync(
     directory: Path,
     school: Path,
@@ -88,7 +96,13 @@ def sync(
     bundle: Path,
     target: "Target | None" = None,
     packages: Path | None = None,
+    *,
+    job: Job | None = None,
 ) -> bool:
+    if job is not None:
+        job.result = None
+        if packages is None or target is None:
+            raise ValueError("Chybí jádro nebo balíčky úlohy.")
     # pri odebrani libovolne zavislosti zastavime celou sestavu
     with transaction(directory, school, trust) as db:
         projection = directory / "view"
@@ -145,7 +159,9 @@ def sync(
             # pred kazdym spustenim znovu svazeme ulozeny wheel s podepsanym OCI
             output.unlink(missing_ok=True)
             from bodx import Release
-            from bodx.sandbox import probe_release
+            from bodx.sandbox import probe_release, run_job
+
+            selected = None
 
             for name in plan["order"]:
                 if name not in modules:
@@ -158,7 +174,14 @@ def sync(
                 ).fetchone()[0]
                 if wheel != expected:
                     raise ValueError("Uložený balíček neodpovídá zdroji OCI.")
-                probe_release(Release.model_validate(metadata), wheel)
+                if job is None:
+                    probe_release(Release.model_validate(metadata), wheel)
+                elif name + "@" + metadata["version"] == job.selection:
+                    selected = (Release.model_validate(metadata), wheel)
+            if job is not None:
+                if selected is None:
+                    raise ValueError("Tato verze není v sestavě školy.")
+                job.result = run_job(*selected, job.request)
         view = encode(
             {
                 "format": 1,

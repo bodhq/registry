@@ -343,3 +343,23 @@ Pro zkoušku v dočasné škole použijte po přípravě obrazu bodx
 Volby `--build ADRESÁŘ --version VERZE` umožní použít vlastní místní
 sestavení místo generované knihovny. Podpisy, ukázková licence MIT a místní
 adresy slouží pouze pro tento test. Nic se nezveřejňuje.
+
+### Jednorázová úloha schválené verze
+
+Správce školy může spustit úlohu modulu s oprávněním `<id>.jobs.run`.
+Nejdřív si opatřete aktuální podepsaný katalog. Odpojená instalace se
+o stažení vydání dozví až po doručení nového katalogu. Zadejte přesné
+ID a verzi ze schválené sestavy, například `library@0.1.0`.
+
+```sh
+"$PYTHON" -I "$REVIEWER" --against "$BOD" --source "$CATALOG" \
+  --trust "$TRUST" --school-key "$SCHOOL_KEY.pub" --sync "$STORE" \
+  --packages "$LAYOUTS" --job "$SELECTION" --input request.json --result result.json
+```
+
+Nástroj před spuštěním zkontroluje celou sestavu. Spustí pouze zvolený
+modul v jednorázovém kontejneru bez sítě a svazků. Předá mu obsah vstupního
+objektu JSON. Používejte výhradně nesenzitivní data bez osobních údajů
+a přístupových klíčů. Každý směr má limit 256 KiB. Výsledek se uloží do
+nového souboru přístupného jen vlastníkovi. Jeho obsah považujte za
+nedůvěryhodný a před použitím jej ověřte proti schématu úlohy.

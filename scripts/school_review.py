@@ -3,15 +3,17 @@
 import argparse
 import hashlib
 import json
+import os
 import sqlite3
 from pathlib import Path
 
 from bodx import Release, Target
+from bodx.files import load
 from package_check import verify_package
 from provenance import verify_signature
 from public_index import Document, encode, read
 from school_bundle import receive
-from school_store import install, sync
+from school_store import Job, install, sync
 
 
 def review(
@@ -127,7 +129,18 @@ def main() -> None:
         action="store_true",
         help="Při synchronizaci ověřit uložené balíčky v Dockeru",
     )
+    parser.add_argument("--job", metavar="ID@VERSION")
+    parser.add_argument("--input", type=Path)
+    parser.add_argument("--result", type=Path)
     args = parser.parse_args()
+    has_job = any(v is not None for v in (args.job, args.input, args.result))
+    if has_job and (
+        args.probe
+        or not all((args.sync, args.packages, args.job, args.input, args.result))
+    ):
+        parser.error(
+            "Použijte --sync, --packages, --job, --input a --result bez --probe."
+        )
     if args.probe and not (args.sync and args.packages):
         parser.error("--probe vyžaduje --sync a --packages.")
     if args.install and not args.verify:
@@ -138,10 +151,11 @@ def main() -> None:
             or args.select
             or args.empty
             or args.previous
-            or (args.packages and not args.probe)
+            or (args.packages and not (args.probe or args.job))
         ):
             parser.error("--sync vyžaduje klíč školy a žádný výběr.")
         try:
+            job = Job(args.job, load(args.input)) if args.job else None
             paused = sync(
                 args.sync,
                 args.school_key,
@@ -149,11 +163,19 @@ def main() -> None:
                 args.source,
                 Target.read(args.against),
                 args.packages,
+                job=job,
             )
             if paused:
-                if args.probe:
+                if args.probe or job:
                     parser.error("Sestava je pozastavená.")
                 print("Sestava je pozastavená.")
+            elif job:
+                if job.result is None:
+                    raise ValueError("Úloha nevrátila výsledek.")
+                fd = os.open(args.result, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(job.result)
+                print("Výsledek úlohy uložen.")
             else:
                 print("Sestava odpovídá katalogu.")
         except (OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
