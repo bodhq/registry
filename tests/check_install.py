@@ -62,51 +62,60 @@ def exercise(
             "annotations": {"org.opencontainers.image.title": title},
         }
 
-    (wheel,) = build.glob("*.whl")
-    layers = [
-        store(p.read_bytes(), p.name)
-        for p in (wheel, build / "module.json", build / "LICENSE")
-    ]
-    if module.get("web", {}).get("enabled", True):
-        buffer = io.BytesIO()
-        with ZipFile(buffer, "w") as archive:
-            for file in (build / "web").rglob("*"):
-                if file.is_file():
-                    archive.write(file, file.relative_to(build / "web"))
-        layers.append(store(buffer.getvalue(), "web"))
-    manifest = encode(
-        {
-            "schemaVersion": 2,
-            "mediaType": "application/vnd.oci.image.manifest.v1+json",
-            "config": store(b"{}", "config"),
-            "layers": layers,
-            "annotations": {
-                "org.opencontainers.image." + k: v
-                for k, v in {
-                    "source": "https://demo.invalid/demo/" + name,
-                    "version": version,
-                    "description": "Zkouška převzetí",
-                    "licenses": "MIT",
-                }.items()
-            },
+    def publish(build: Path, version: str) -> tuple[dict, dict]:
+        if read(build / "module.json") != module:
+            raise AssertionError("Neočekávaná změna manifestu.")
+        (wheel,) = build.glob("*.whl")
+        layers = [
+            store(p.read_bytes(), p.name)
+            for p in (wheel, build / "module.json", build / "LICENSE")
+        ]
+        if module.get("web", {}).get("enabled", True):
+            buffer = io.BytesIO()
+            with ZipFile(buffer, "w") as archive:
+                for file in (build / "web").rglob("*"):
+                    if file.is_file():
+                        archive.write(file, file.relative_to(build / "web"))
+            layers.append(store(buffer.getvalue(), "web"))
+        manifest = encode(
+            {
+                "schemaVersion": 2,
+                "mediaType": "application/vnd.oci.image.manifest.v1+json",
+                "config": store(b"{}", "config"),
+                "layers": layers,
+                "annotations": {
+                    "org.opencontainers.image." + k: v
+                    for k, v in {
+                        "source": "https://demo.invalid/demo/" + name,
+                        "version": version,
+                        "description": "Zkouška převzetí",
+                        "licenses": "MIT",
+                    }.items()
+                },
+            }
+        )
+        artifact = (
+            "demo.invalid/demo/" + name + "@" + store(manifest, "manifest")["digest"]
+        )
+        release = {
+            "format": 1,
+            "publisher": "demo",
+            "version": version,
+            "core_version": target.version,
+            "license": "MIT",
+            "artifact": artifact,
+            "manifest": module,
         }
-    )
-    artifact = "demo.invalid/demo/" + name + "@" + store(manifest, "manifest")["digest"]
-    release = {
-        "format": 1,
-        "publisher": "demo",
-        "version": version,
-        "core_version": target.version,
-        "license": "MIT",
-        "artifact": artifact,
-        "manifest": module,
-    }
-    decision = proposal(release, manifest, None)
-    proof = root / "proofs" / decision["sha256"]
-    proof.mkdir(parents=True)
-    (proof / "manifest.json").write_bytes(manifest)
-    (proof / "release").write_bytes(encode(release))
-    sign(proof / "release", authors / "demo", "bod-release-v1")
+        decision = proposal(release, manifest, None)
+        proof = root / "proofs" / decision["sha256"]
+        proof.mkdir(parents=True)
+        (proof / "manifest.json").write_bytes(manifest)
+        (proof / "release").write_bytes(encode(release))
+        sign(proof / "release", authors / "demo", "bod-release-v1")
+        return release, decision
+
+    release, decision = publish(build, version)
+    history = [decision]
     (root / "catalog.json").write_bytes(
         encode({"format": 2, "entries": [{"status": "unreviewed", "release": release}]})
     )
@@ -246,9 +255,75 @@ def exercise(
             raise AssertionError("Nekompatibilní modul zůstal v přehledu.") from None
     else:
         raise AssertionError("Nekompatibilní jádro bylo přijato.")
+    if check_form:
+        project = root / "library"
+        config = project / "api/pyproject.toml"
+        prefix, _, patch = version.rpartition(".")
+        newer = f"{prefix}.{int(patch) + 1}"
+        config.write_text(
+            config.read_text().replace(f'version = "{version}"', f'version = "{newer}"')
+        )
+        updated = root / "updated"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "bodx",
+                "build",
+                project,
+                "--against",
+                against,
+                "--out",
+                updated,
+            ],
+            check=True,
+        )
+        other, change = publish(updated, newer)
+        history.append(change)
+        (root / "catalog.json").write_bytes(
+            encode(
+                {
+                    "format": 2,
+                    "entries": [
+                        {"status": "unreviewed", "release": entry}
+                        for entry in (release, other)
+                    ],
+                }
+            )
+        )
+        source = bundle(history)
+
+        def transition(previous: dict, selected: str) -> dict:
+            next_plan = review(source, trust, target, [name + "@" + selected], previous)
+            consent = root / ("approval-" + selected)
+            consent.write_bytes(encode(next_plan))
+            sign(consent, root / "school", "bod-school-review-v1")
+            install(state, key, trust, next_plan, consent, packages)
+            if (
+                sync(state, key, trust, source, target, packages)
+                or read(view)["modules"][0]["version"] != selected
+            ):
+                raise AssertionError("Po převzetí je aktivní jiná verze.")
+            return next_plan
+
+        upgraded = transition(plan, newer)
+        invoke(name + "@" + version, source, False)
+        try:
+            install(state, key, trust, plan, approval, packages)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Starý podpis nahradil novější rozhodnutí školy.")
+        transition(upgraded, version)
+        invoke(name + "@" + newer, source, False)
+        invoke(name + "@" + version, source, True)
+        if load(output) != load(expected):
+            raise AssertionError("Po návratu nefunguje původní úloha.")
+        output.unlink()
+        print("Aktualizace, odmítnutí starého souhlasu a schválený návrat prošly.")
     withdrawn = dict(decision, status="withdrawn")
     withdrawn.pop("listing")
-    revoked = bundle([decision, withdrawn])
+    revoked = bundle([*history, withdrawn])
     if request and expected:
         if check_form:
             command = [
