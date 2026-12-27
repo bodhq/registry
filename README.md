@@ -433,3 +433,35 @@ plánu vyžaduje nový souhlas a restart služby. Doručujte aktuální podepsan
 katalog i při dlouhém běhu. Ukončení přes SIGTERM počká na rozpracovanou
 úlohu. Po pádu nejprve ověřte, že původní proces skončil. Služba sama
 nepřepisuje cizí ani zbylý soket.
+
+### Volitelný souhrn zařazení
+
+Služba `--worker` podporuje vedle formuláře samostatnou zprávu pro
+`record-summary.v1`. Správce schvaluje rozsah v BODu pro konkrétní verzi,
+účet, roli, IZO, profil a období. Zapnutí formuláře souhrn nepovolí.
+Adresář soketů vyhraďte pouze API, které provádí kontrolu identity a rozsahu.
+
+Vazba na školu, plán a vydání zůstává u služby. Izolovaná úloha dostane
+pouze označení protokolu a tři nezáporné celočíselné počty. Platí
+`students <= placements <= records`. Při nulovém počtu žáků musí být
+nulové i zbývající počty. Odpověď obsahuje jediný klíč `status` s hodnotou
+`empty`, `disjoint` nebo `overlap`. Služba odmítne další pole i kombinaci
+s formulářovými hodnotami. Před nasazením ověřte podporu protokolu v balíčku.
+
+### Původ ve školním přehledu
+
+Po ověření školní sestavy a podpisu vydání předává služba do místního
+přehledu také `publisher` a `official`. Nejprve aktualizujte školní API
+a web na verzi přijímající tato pole. Přehled se tvoří při synchronizaci.
+Starší API s přísnou kontrolou formátu ho nemusí načíst.
+
+Pro označení oficiálního vydání musí mít vydavatel ID `bodhq` a podpis
+konkrétního vydání musí uspět proti `authors/bodhq.pub` i proti souboru
+`bodhq.pub` přímo v adresáři důvěry školy. Druhý soubor je nezávisle
+získaná důvěryhodná kopie veřejného klíče organizace. Nekopírujte ho
+automaticky z podkladů vydavatele. Nejde o druhý podpis.
+
+Bez ověřené kopie klíče ponechte soubor mimo adresář. Vydání pak nemá
+oficiální označení. Nesouhlas podpisu s přítomným klíčem zastaví kontrolu.
+Název, logo ani popis balíčku nerozhodují. Toto označení platí pro místní
+přehled školy a nemění veřejný katalog ani schválená oprávnění.
