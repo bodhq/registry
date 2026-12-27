@@ -30,7 +30,8 @@ def sources(bod: Path) -> dict[Path, bytes]:
         Path("public/assets/bod-license.txt"): Path("LICENSE"),
         Path("public/favicon.ico"): PUBLIC / "favicon.ico",
         Path("public/assets/favicon.png"): PUBLIC / "brand/favicon.png",
-        Path("public/assets/apple-touch-icon.png"): PUBLIC / "brand/apple-touch-icon.png",
+        Path("public/assets/apple-touch-icon.png"): PUBLIC
+        / "brand/apple-touch-icon.png",
         Path("public/assets/favicon.svg"): PUBLIC / "brand/favicon.svg",
         Path("public/fonts/plus-jakarta-sans.ttf"): PUBLIC
         / "fonts/plus-jakarta-sans.ttf",
