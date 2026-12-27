@@ -10,6 +10,7 @@ from pathlib import Path
 from bodx import Release, Target
 from bodx.files import load
 from form_session import serve
+from form_worker import listen
 from package_check import verify_package
 from provenance import verify_signature
 from public_index import Document, encode, read
@@ -133,10 +134,13 @@ def main() -> None:
     parser.add_argument(
         "--form", metavar="ID@VERSION", help="Otevřít jednorázový místní formulář"
     )
+    parser.add_argument("--worker", type=Path, help="Adresář spojení s API školy")
     parser.add_argument("--job", metavar="ID@VERSION")
     parser.add_argument("--input", type=Path)
     parser.add_argument("--result", type=Path)
     args = parser.parse_args()
+    if args.worker and not args.form:
+        parser.error("--worker vyžaduje --form.")
     has_job = any(v is not None for v in (args.job, args.input, args.result))
     if args.form is not None and (
         not args.form or has_job or args.probe or not args.sync or not args.packages
@@ -164,9 +168,24 @@ def main() -> None:
             parser.error("--sync vyžaduje klíč školy a žádný výběr.")
         try:
             if args.form:
+                binding = None
+                if args.worker:
+                    if sync(
+                        args.sync,
+                        args.school_key,
+                        args.trust,
+                        args.source,
+                        Target.read(args.against),
+                    ):
+                        raise ValueError("Sestava je pozastavená.")
+                    binding = read(args.sync / "view/current.json")
+                    if args.form not in {
+                        m["id"] + "@" + m["version"] for m in binding["modules"]
+                    }:
+                        raise ValueError("Verze není schválena.")
 
                 def execute(request: Document) -> Document:
-                    task = Job(args.form, request)
+                    task = Job(args.form, request, binding=binding)
                     paused = sync(
                         args.sync,
                         args.school_key,
@@ -183,7 +202,10 @@ def main() -> None:
                         raise ValueError("Chybná odpověď úlohy.")
                     return response
 
-                serve(args.form, execute)
+                if binding is not None:
+                    listen(args.worker, args.form, binding, execute)
+                else:
+                    serve(args.form, execute)
                 return
             job = Job(args.job, load(args.input)) if args.job else None
             paused = sync(

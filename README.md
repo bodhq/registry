@@ -404,3 +404,32 @@ Po odeslání přijde do nového kontejneru například
 `{"group":"A","fields":["a","b"]}`. Úloha vrátí přesně deklarované klíče,
 zde `{"count":2}`. Hodnotou může být celé číslo, krátký text do 80 znaků
 nebo seznam až 512 takových hodnot. Platí i celkový limit zprávy 256 KiB.
+
+### Spojení s knihovnou bodu
+
+Pro jednu schválenou verzi s podporou `form.v1` můžete místo jednorázové
+místní stránky spustit službu pro školní API. Jeden proces obsluhuje jednu
+verzi a jeden požadavek současně. Volte pouze úlohy bez vedlejších účinků.
+Pro každou školu oddělte prostředí, klíče, úložiště i adresář soketů.
+
+```sh
+"$PYTHON" -I "$REVIEWER" --against "$BOD" --source "$CATALOG" \
+  --trust "$TRUST" --school-key "$SCHOOL_KEY.pub" --sync "$STORE" \
+  --packages "$LAYOUTS" --form "$SELECTION" --worker "$SOCKET_DIR"
+```
+
+Použijte krátkou absolutní cestu v soukromém adresáři běhového prostředí
+Linuxu. Vlastníkem musí být účet služby. Pro společnou skupinu služby a API
+nastavte adresář na 0750 a zajistěte dědění této skupiny pro nové soubory.
+Služba vytvoří `<id>.sock` s právy 0660. Přístup k soketu umožňuje
+spustit úlohu, vyhraďte jej výlučně školnímu API. Účet API nesmí mít práva
+Dockeru. Do BODu připojte pro čtení pouze přehled a adresář soketů,
+nastavte `COMMUNITY_WORKER_DIRECTORY` a povolte `run_form` v konkrétním
+pravidle viditelnosti školy.
+
+Služba při startu ověří sestavu a popis úlohy. Při každém volání znovu
+kontroluje vazbu na školu, schválený plán, podpisy a obsah balíčků. Změna
+plánu vyžaduje nový souhlas a restart služby. Doručujte aktuální podepsaný
+katalog i při dlouhém běhu. Ukončení přes SIGTERM počká na rozpracovanou
+úlohu. Po pádu nejprve ověřte, že původní proces skončil. Služba sama
+nepřepisuje cizí ani zbylý soket.

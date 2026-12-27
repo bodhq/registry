@@ -87,6 +87,7 @@ class Job:
     selection: str
     request: Document
     result: bytes | None = None
+    binding: Document | None = None
 
 
 def sync(
@@ -114,6 +115,15 @@ def sync(
         if not current:
             output.unlink(missing_ok=True)
             return True
+        if (
+            job
+            and job.binding is not None
+            and (
+                current != job.binding["plan"]
+                or key_id(school) != job.binding["school"]
+            )
+        ):
+            raise ValueError("Plán školy se změnil.")
         record = db.execute(
             "SELECT plan,signature FROM history WHERE hash=?", (current,)
         ).fetchone()
@@ -157,27 +167,30 @@ def sync(
             return True
         if packages is not None:
             # pred kazdym spustenim znovu svazeme ulozeny wheel s podepsanym OCI
-            output.unlink(missing_ok=True)
-            from bodx import Release
-            from bodx.sandbox import probe_release, run_job
+            try:
+                from bodx import Release
+                from bodx.sandbox import probe_release, run_job
 
-            selected = None
+                selected = None
 
-            for name in plan["order"]:
-                if name not in modules:
-                    continue
-                metadata = modules[name]
-                expected = verify_package(packages / name, metadata, collect=True)
-                wheel = db.execute(
-                    "SELECT wheel FROM packages WHERE artifact=?",
-                    (metadata["artifact"],),
-                ).fetchone()[0]
-                if wheel != expected:
-                    raise ValueError("Uložený balíček neodpovídá zdroji OCI.")
-                if job is None:
-                    probe_release(Release.model_validate(metadata), wheel)
-                elif name + "@" + metadata["version"] == job.selection:
-                    selected = (Release.model_validate(metadata), wheel)
+                for name in plan["order"]:
+                    if name not in modules:
+                        continue
+                    metadata = modules[name]
+                    expected = verify_package(packages / name, metadata, collect=True)
+                    wheel = db.execute(
+                        "SELECT wheel FROM packages WHERE artifact=?",
+                        (metadata["artifact"],),
+                    ).fetchone()[0]
+                    if wheel != expected:
+                        raise ValueError("Uložený balíček neodpovídá zdroji OCI.")
+                    if job is None:
+                        probe_release(Release.model_validate(metadata), wheel)
+                    elif name + "@" + metadata["version"] == job.selection:
+                        selected = (Release.model_validate(metadata), wheel)
+            except (OSError, ValueError, TypeError, KeyError):
+                output.unlink(missing_ok=True)
+                raise
             if job is not None:
                 if selected is None:
                     raise ValueError("Tato verze není v sestavě školy.")

@@ -3,6 +3,8 @@
 import argparse
 import hashlib
 import io
+import json
+import socket
 import subprocess
 import sys
 import tempfile
@@ -174,6 +176,67 @@ def exercise(
         if load(output) != load(expected) or output.stat().st_mode & 0o077:
             raise AssertionError("Chybná odpověď nebo oprávnění výsledku.")
         output.unlink()
+        if check_form:
+            worker_dir = root / "worker"
+            worker_dir.mkdir(mode=0o700)
+            command = [
+                sys.executable,
+                "-I",
+                reviewer,
+                "--sync",
+                state,
+                "--source",
+                source,
+                "--against",
+                against,
+                "--trust",
+                trust,
+                "--school-key",
+                key,
+                "--packages",
+                packages,
+                "--form",
+                name + "@" + version,
+                "--worker",
+                worker_dir,
+            ]
+            with subprocess.Popen(command, stdout=subprocess.PIPE, text=True) as worker:
+                try:
+                    if not worker.stdout.readline():
+                        raise AssertionError("Školní služba není dostupná.")
+                    current = read(view)
+
+                    def exchange(**changes):
+                        packet = {
+                            "selection": name + "@" + version,
+                            "school": current["school"],
+                            "plan": current["plan"],
+                            "values": None,
+                            **changes,
+                        }
+                        with socket.socket(socket.AF_UNIX) as client:
+                            client.settimeout(100)
+                            client.connect(str(worker_dir / (name + ".sock")))
+                            client.sendall(json.dumps(packet).encode() + b"\n")
+                            with client.makefile("rb") as stream:
+                                return stream.read()
+
+                    if (
+                        exchange(plan="0" * 64)
+                        or exchange(school="0" * 64)
+                        or exchange(values={"other": "a"})
+                    ):
+                        raise AssertionError("Služba přijala neplatné zadání.")
+                    if json.loads(exchange())["format"] != "form.v1":
+                        raise AssertionError("Chybí formulář.")
+                    if json.loads(exchange(values={"fields": "a b"}))["data"] != load(
+                        expected
+                    ):
+                        raise AssertionError("Výsledek úlohy nesouhlasí.")
+                finally:
+                    worker.terminate()
+            if (worker_dir / (name + ".sock")).exists():
+                raise AssertionError("Po ukončení zůstal soket.")
     if name in sys.modules or "bod_" + name in sys.modules:
         raise AssertionError("Hostitel načetl modul.")
     try:
