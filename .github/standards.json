@@ -23,8 +23,8 @@
   "assets": {
     ".editorconfig": "4afc0408e58472f715b5d93a323392b0a23b0da783200acc9030042baa97faf7",
     ".github/standards.py": "9c5575b66c2fb25652bac33f80976baa130e3f9a2b6550dbc013cc3f30342db4",
-    "web/src/vendor/bod/button-interactions.ts": "de2e78848677fde208ba9a4d6e2812786f7c4537ba0181b48aca205075f56f47",
-    "web/src/vendor/bod/buttons.css": "12556681d406c366684bb38bd36b58ef715a558e6da29bf8013fa0b78d6c670e",
+    "web/src/vendor/bod/button-interactions.ts": "cbc7500dea4218a4c07353e80531de0308fb82ca380c997ec8746b7de3b187cd",
+    "web/src/vendor/bod/buttons.css": "09679e509777057fb4d430ac5c79464e79177b9a8bb173a9e11cd4e0138eaea0",
     "web/src/vendor/bod/docs.css": "135e9f193b4e91d7282deaccf692d6dbf3fb11ff0daac25d751217974a009c8d",
     "web/src/vendor/bod/logo-black.svg": "9d597122b089fdc136494675e8558e0e6c0821f0b8e161aa9480a5e0bbee180c",
     "web/src/vendor/bod/logo-white.svg": "05e600a8ba22b60acb873883e87b590ebfa517afae62e6e9519cf420faee39e4",
