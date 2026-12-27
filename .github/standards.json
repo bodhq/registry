@@ -1,0 +1,52 @@
+{
+  "roots": [
+    ".github/",
+    "web/src/",
+    "scripts/",
+    "tests/"
+  ],
+  "required": [
+    "README.md",
+    "CONTRIBUTING.md",
+    "scripts/contracts.py",
+    "web/src/layouts/Page.astro",
+    "web/src/components/SiteTitle.astro"
+  ],
+  "excluded_names": [
+    ".env",
+    ".env.local",
+    ".env.production",
+    ".env.development",
+    "AGENTS.md",
+    "AGENTS.override.md"
+  ],
+  "assets": {
+    ".editorconfig": "4afc0408e58472f715b5d93a323392b0a23b0da783200acc9030042baa97faf7",
+    ".github/standards.py": "9c5575b66c2fb25652bac33f80976baa130e3f9a2b6550dbc013cc3f30342db4",
+    "web/src/vendor/bod/button-interactions.ts": "de2e78848677fde208ba9a4d6e2812786f7c4537ba0181b48aca205075f56f47",
+    "web/src/vendor/bod/buttons.css": "c1508efdf09c607d7fc0a7da1819fedcef8a2eff0529bc0e61526685c1f54654",
+    "web/src/vendor/bod/docs.css": "135e9f193b4e91d7282deaccf692d6dbf3fb11ff0daac25d751217974a009c8d",
+    "web/src/vendor/bod/logo-black.svg": "9d597122b089fdc136494675e8558e0e6c0821f0b8e161aa9480a5e0bbee180c",
+    "web/src/vendor/bod/logo-white.svg": "05e600a8ba22b60acb873883e87b590ebfa517afae62e6e9519cf420faee39e4",
+    "web/src/vendor/bod/tokens.css": "f0d9878afa025c2c6a0b8565a6ed0f4c102207f4cbd689ef86012917c7b2ba7c",
+    "web/public/fonts/plus-jakarta-sans.ttf": "89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8",
+    "web/public/assets/favicon.svg": "274be258a740d19995b221b16100572e2f80101f096168956ced9bac04a1a0a3"
+  },
+  "boundaries": [
+    {
+      "files": "^web/src/(components|scripts|layouts)/",
+      "forbid": "from\\s+[\"'][^\"']*/pages/",
+      "message": "Porušení hranice vrstvy. Přesuň závislost do nadřazené části."
+    },
+    {
+      "files": "^web/src/pages/.*\\.astro$",
+      "forbid": "<script\\s*>",
+      "message": "Logiku stránky umísti do web/src/scripts."
+    },
+    {
+      "files": "^web/src/(?!vendor/).*\\.css$",
+      "forbid": "(?i)(?:#[0-9a-f]{6}|0x[0-9a-f]{6})\\b",
+      "message": "Použij tokeny vzhledu místo přímého zápisu barvy."
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+---
+import blackLogo from "../vendor/bod/logo-black.svg?raw";
+import whiteLogo from "../vendor/bod/logo-white.svg?raw";
+---
+
+<a href="/" class="site-title" aria-label="bod, úvod registru">
+  <span class="brand-symbol" aria-hidden="true">
+    <span class="brand-logo-light" set:html={blackLogo} />
+    <span class="brand-logo-dark" set:html={whiteLogo} />
+  </span>
+  <span class="brand-label">Registr</span>
+</a>

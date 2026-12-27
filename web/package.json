@@ -1,0 +1,25 @@
+{
+  "name": "@bod/registry-web",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "catalog": "python3 ../scripts/site_data.py",
+    "dev": "corepack pnpm catalog && astro dev",
+    "check": "corepack pnpm catalog && astro check",
+    "build": "corepack pnpm catalog && astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.0",
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.4.14"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "typescript": "6.0.3"
+  }
+}

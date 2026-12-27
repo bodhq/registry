@@ -1,0 +1,42 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import { preview } from "../../.generated/mode.json";
+import { modules } from "../catalog";
+
+interface Props {
+  title: string;
+  description?: string;
+  home?: boolean;
+}
+
+const {
+  title,
+  description = "Zdrojové kódy, verze a závislosti komunitních modulů pro školní systém bod.",
+  home = false,
+} = Astro.props;
+const entries = home ? [] : await modules();
+const sidebar = [
+  { label: "Katalog modulů", link: "/" },
+  { label: "Pro autory", link: "/authors/" },
+  ...(entries.length ? [{
+    label: "Moduly",
+    items: entries.map(({ url, current }) => ({ label: current.title, link: url })),
+  }] : []),
+];
+---
+<StarlightPage
+  sidebar={sidebar}
+  hasSidebar={!home}
+  frontmatter={{
+    title, description,
+    ...(home ? { template: "splash", hero: { title } } : {}),
+    tableOfContents: false,
+    head: preview ? [{tag: "meta", attrs: {name: "robots", content: "noindex,nofollow"}}] : [],
+  }}
+>
+  <slot />
+</StarlightPage>
+<script>
+  import { bindButtonInteractions } from "../vendor/bod/button-interactions";
+  bindButtonInteractions();
+</script>

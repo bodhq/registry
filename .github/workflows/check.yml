@@ -3,9 +3,18 @@ name: Check
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      bod:
+        description: Revize bodhq/bod
+        required: true
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ github.event_name != 'pull_request' && github.run_id || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -15,10 +24,73 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - run: python3 .github/standards.py
       - uses: astral-sh/setup-uv@v5
         with:
           version: "0.11.23"
           python-version: "3.12"
       - run: uvx ruff@0.15.18 check scripts
       - run: uvx ruff@0.15.18 format --check scripts
-      - run: uv run --no-project python -m json.tool catalog.json > /dev/null
+      - run: uv lock --check --offline
+      - run: uv run --no-project python scripts/contracts.py
+      - run: uv sync --locked
+      - run: uv pip check
+      - run: uv run --locked python -c "from bodx.sandbox import probe_release"
+      - run: uv run --locked python -m unittest discover -s tests
+      - name: Verify the public index and preserve previously accepted history
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          args=()
+          if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
+            git cat-file -e "$BASE^{commit}"
+            mkdir "$RUNNER_TEMP/base"
+            git show "$BASE:catalog.json" > "$RUNNER_TEMP/base/catalog.json"
+            if git cat-file -e "$BASE:decisions.json" 2>/dev/null; then
+              git show "$BASE:decisions.json" > "$RUNNER_TEMP/base/decisions.json"
+            else
+              printf '{\n  "decisions": [],\n  "format": 1\n}\n' > "$RUNNER_TEMP/base/decisions.json"
+            fi
+            args=(--base "$RUNNER_TEMP/base")
+          fi
+          uv run --no-project python scripts/public_index.py "${args[@]}"
+      - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          repository: bodhq/bod
+          ref: ${{ inputs.bod }}
+          path: bod-source
+          sparse-checkout: |
+            apps/web/src/application/module-library
+            apps/docs
+            apps/web/public/brand
+            apps/web/public/fonts
+            packages/core-web/src/ui
+          persist-credentials: false
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          uv run --no-project python scripts/contracts.py --bod bod-source
+          uv run --no-project python scripts/docs_theme.py --bod bod-source
+      - uses: actions/upload-artifact@v7
+        with:
+          name: community-index-${{ github.sha }}
+          path: public.json
+          if-no-files-found: error
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: web/.nvmrc
+      - name: Build the static registry from the reviewed snapshot
+        working-directory: web
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: |
+          corepack pnpm install --frozen-lockfile --ignore-scripts
+          corepack pnpm check
+          corepack pnpm build
+          cmp ../public.json dist/public.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: registry-site-${{ github.sha }}
+          path: web/dist/
+          if-no-files-found: error

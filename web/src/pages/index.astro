@@ -1,0 +1,79 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+import Page from "../layouts/Page.astro";
+import { modules } from "../catalog";
+import { preview } from "../../.generated/mode.json";
+
+const entries = await modules();
+const cores = [...new Set(entries.flatMap(({available}) => available.map(row => row.core)))]
+  .sort((a,b) => b.localeCompare(a,"en",{numeric:true}));
+---
+<Page title="Komunitní moduly" home>
+  {entries.length ? (
+    <section class="catalog not-content">
+      <div class="catalog-tools">
+        <h2>{preview ? "Ukázkové moduly" : "Moduly"} <span class="count" aria-live="polite">{entries.length}</span></h2>
+        <form id="filters" role="search" class="filters" hidden>
+          <select name="core" aria-label="Verze jádra">
+            <option value="">Verze jádra</option>
+            {cores.map(core => <option value={core}>Jádro {core}</option>)}
+          </select>
+          <select name="type" aria-label="Rozhraní modulu">
+            <option value="">Rozhraní</option>
+            <option value="web">S webem</option>
+            <option value="service">Bez webu</option>
+          </select>
+          <button type="button" hidden id="clear-filters">Zrušit filtry</button>
+        </form>
+      </div>
+      {preview && <p class="notice">Místní náhled se smyšlenými moduly. Balíčky ani repozitáře nejsou skutečné.</p>}
+      <ul class="results">
+        {entries.map(({current,available,url,id}) => (
+          <li>
+            {(available.length ? available : [current]).map(row => (
+              <a href={row === current ? url : url + "#v" + row.version}
+                hidden={row !== current} class="module"
+                data-core={row.core} data-type={row.web ? "web" : "service"}
+                data-status={row.status}>
+                <span class="summary">
+                  <strong>{row.title}</strong>
+                  <span class="slug">{row.publisher}/{id}</span>
+                  <span class="description">{row.description}</span>
+                </span>
+                {row.status === "listed" ? (
+                  <span class="meta">
+                    <b>{row.version}</b><span>Jádro {row.core}</span><span>{row.license}</span>
+                  </span>
+                ) : <span class="meta danger">Staženo</span>}
+                <Icon name="right-arrow" />
+              </a>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <section id="no-results" hidden>
+        <h2>Žádný modul neodpovídá výběru</h2>
+        <p>Zkuste kratší název nebo změňte filtr.</p>
+      </section>
+    </section>
+  ) : (
+    <nav class="docs-guides not-content" aria-label="Jak pracovat s moduly">
+      <section>
+        <h2>Pro školy</h2>
+        <a href="https://docs.bodhq.cz/getting-started/introduction/">Co můžu ve škole používat?<Icon name="right-arrow" /></a>
+        <a href="https://docs.bodhq.cz/getting-started/school-setup/">Nastavení školy<Icon name="right-arrow" /></a>
+      </section>
+      <section>
+        <h2>Pro autory</h2>
+        <a href="/authors/">Jak vytvořit vlastní modul<Icon name="right-arrow" /></a>
+        <a href="/authors/#vydání-u-autora">Vydání balíčku OCI<Icon name="right-arrow" /></a>
+      </section>
+      <section>
+        <h2>Pro vývojáře</h2>
+        <a href="https://docs.bodhq.cz/development/setup/">Lokální prostředí<Icon name="right-arrow" /></a>
+        <a href="https://docs.bodhq.cz/development/architecture/">Architektura bodu<Icon name="right-arrow" /></a>
+      </section>
+    </nav>
+  )}
+</Page>
+<script src="../scripts/filters.ts"></script>

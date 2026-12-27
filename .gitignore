@@ -12,3 +12,6 @@ build/
 *.zip
 *.csv
 *.whl
+node_modules/
+web/.astro/
+web/.generated/
