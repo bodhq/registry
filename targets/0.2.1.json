@@ -1,0 +1,681 @@
+{
+  "core": {
+    "revision": "43aee2a08e760f83eefd8f5e0331aef507238b89",
+    "version": "0.2.1"
+  },
+  "format": 1,
+  "modules": {
+    "assignments": {
+      "api": {
+        "hooks": {
+          "grading.validate_assignment_attempt": "service.validate_grade_attempt",
+          "media.authorize": "service.media_authorize",
+          "notification.authorize": "notifications.authorize",
+          "notification.types": "notifications.event_types",
+          "timetable.change_impacts": "lesson_links.timetable_change_impacts",
+          "work.items": "work.work_items"
+        }
+      },
+      "format": 1,
+      "id": "assignments",
+      "permissions": {
+        "activities.manage": "Spravovat aktivity školy",
+        "activities.read": "Číst vlastní aktivity",
+        "activities.respond": "Odpovídat na vlastní aktivity",
+        "activities.write": "Zadávat aktivity vlastní výuce",
+        "assignments.manage": "Spravovat úkoly školy",
+        "assignments.read": "Číst vlastní úkoly",
+        "assignments.submit": "Odevzdávat vlastní úkoly",
+        "assignments.write": "Zadávat úkoly vlastní výuce"
+      },
+      "requires": [
+        "school"
+      ],
+      "roles": {},
+      "routers": [
+        "router",
+        "routes.lesson_links",
+        "routes.work_groups",
+        "activities.router",
+        "activities.routes.live",
+        "activities.routes.grading",
+        "activities.routes.context_links"
+      ],
+      "tables": [
+        "school_assignments",
+        "assignment_submissions",
+        "submission_revisions",
+        "assignment_versions",
+        "assignment_attempts",
+        "assignment_drafts",
+        "assignment_lesson_links",
+        "assignment_channel_links",
+        "assignment_work_groups",
+        "activity_versions",
+        "activity_context_links",
+        "activity_attempts",
+        "activity_live_sessions",
+        "activity_live_participants",
+        "activity_live_answers",
+        "activity_grade_proposals"
+      ],
+      "title": "Úkoly"
+    },
+    "calendar": {
+      "api": {
+        "hooks": {
+          "media.authorize": "service.media_authorize",
+          "notification.authorize": "notifications.authorize",
+          "notification.types": "notifications.event_types",
+          "reservations.event_occurrence": "occurrences.reservation_event",
+          "timetable.change_impacts": "service.timetable_change_impacts"
+        }
+      },
+      "format": 1,
+      "id": "calendar",
+      "permissions": {
+        "calendar.manage": "Spravovat školní kalendář",
+        "calendar.read": "Číst školní kalendář",
+        "calendar.write": "Pořádat školní události"
+      },
+      "requires": [
+        "school"
+      ],
+      "roles": {},
+      "routers": [
+        "router",
+        "routes.registration",
+        "routes.occurrences",
+        "routes.series"
+      ],
+      "tables": [
+        "school_events",
+        "event_registration_settings",
+        "event_registrations",
+        "school_event_series",
+        "school_event_occurrences"
+      ],
+      "title": "Školní kalendář"
+    },
+    "classbook": {
+      "api": {
+        "hooks": {
+          "audit.recorded": "notifications.audit_recorded",
+          "media.authorize": "notifications.media_authorize",
+          "notification.authorize": "notifications.notification_authorize",
+          "notification.backfill": "notifications.backfill",
+          "notification.types": "notifications.reminder_types",
+          "school.before_write": "invariants.school_before_write",
+          "timetable.apply_changes": "invariants.timetable_apply_changes",
+          "timetable.before_change": "invariants.timetable_before_change",
+          "timetable.change_impacts": "invariants.timetable_change_impacts"
+        }
+      },
+      "format": 1,
+      "id": "classbook",
+      "permissions": {
+        "attendance.excuse": "Rozhodovat o omluvené a neomluvené absenci svých tříd",
+        "attendance.mark": "Zapisovat docházku vlastní výuky",
+        "attendance.request": "Žádat o omluvení vlastní absence nebo absence dítěte",
+        "classbook.correct": "Opravovat podepsanou vlastní výuku",
+        "classbook.manage": "Spravovat všechny zápisy třídnice a docházku",
+        "classbook.read": "Číst vlastní výuku nebo výuku svých dětí",
+        "classbook.write": "Zapisovat vlastní výuku do třídnice"
+      },
+      "requires": [
+        "school",
+        "rooms",
+        "timetable"
+      ],
+      "roles": {
+        "parent": {
+          "permissions": [
+            "attendance.request",
+            "classbook.read"
+          ],
+          "title": "Rodič"
+        },
+        "student": {
+          "permissions": [
+            "attendance.request",
+            "classbook.read"
+          ],
+          "title": "Žák"
+        },
+        "teacher": {
+          "permissions": [
+            "attendance.excuse",
+            "attendance.mark",
+            "classbook.read",
+            "classbook.write"
+          ],
+          "title": "Učitel"
+        }
+      },
+      "routers": [
+        "routes.summary",
+        "routes.period_snapshots",
+        "routes.absence_notices",
+        "routes.deadlines",
+        "routes.delegations",
+        "routes.actions",
+        "router"
+      ],
+      "tables": [
+        "classbook_entries",
+        "classbook_period_snapshots",
+        "classbook_absence_deadline_policies",
+        "classbook_teacher_delegations",
+        "classbook_participants",
+        "attendance_records",
+        "absence_excuse_requests",
+        "absence_excuse_items"
+      ],
+      "title": "Třídnice"
+    },
+    "communication": {
+      "api": {
+        "hooks": {
+          "access.before_deactivation": "teams.before_deactivation",
+          "access.before_permission_change": "teams.before_permission_change",
+          "access.before_role_change": "teams.before_role_change",
+          "activities.can_view_channel": "teams.can_view_activity_channel",
+          "activities.validate_channel_link": "teams.validate_activity_channel",
+          "audit.recorded": "changes.audit_recorded",
+          "communication.channel_projection": "teams.channel_projection",
+          "communication.context_published": "system_posts.context_published",
+          "communication.lesson_changed": "system_posts.lesson_changed",
+          "forms.validate_channel_link": "teams.validate_form_channel",
+          "media.authorize": "service.media_authorize",
+          "media.file_access": "attachments.file_access",
+          "notification.authorize": "notifications.authorize",
+          "notification.types": "notifications.event_types",
+          "school.rollover_team_inputs": "rollover.inputs",
+          "school.rollover_teams": "rollover.copy_teams",
+          "school.roster_changed": "teams.refresh_roster_permissions",
+          "users.avatar_read_permission": "profiles.avatar_read_permission"
+        }
+      },
+      "format": 1,
+      "id": "communication",
+      "permissions": {
+        "communication.manage": "Spravovat školní komunikaci",
+        "communication.mention_all": "Zmínit všechny členy konverzace",
+        "communication.use": "Používat školní komunikaci"
+      },
+      "requires": [
+        "school"
+      ],
+      "roles": {},
+      "routers": [
+        "router",
+        "routes.changes",
+        "routes.teams",
+        "routes.batches",
+        "routes.identity",
+        "routes.threads",
+        "routes.shared",
+        "routes.channel_work",
+        "routes.references",
+        "routes.system_posts"
+      ],
+      "tables": [
+        "conversations",
+        "conversation_members",
+        "messages",
+        "conversation_reads",
+        "communication_thread_preferences",
+        "message_reactions",
+        "message_revisions",
+        "message_pins",
+        "message_bookmarks",
+        "communication_changes",
+        "communication_teams",
+        "communication_team_members",
+        "communication_channels",
+        "communication_channel_permissions",
+        "communication_references",
+        "communication_system_posts"
+      ],
+      "title": "Komunikace"
+    },
+    "forms": {
+      "api": {
+        "hooks": {
+          "media.authorize": "service.media_authorize",
+          "notification.authorize": "notifications.authorize",
+          "notification.types": "notifications.event_types",
+          "timetable.change_impacts": "context_links.timetable_change_impacts",
+          "work.items": "work.work_items"
+        }
+      },
+      "format": 1,
+      "id": "forms",
+      "permissions": {
+        "forms.manage": "Spravovat školní formuláře",
+        "forms.read": "Číst vlastní formuláře",
+        "forms.respond": "Odpovídat na vlastní formuláře",
+        "forms.write": "Vytvářet školní formuláře"
+      },
+      "requires": [
+        "school"
+      ],
+      "roles": {},
+      "routers": [
+        "router",
+        "routes.context_links"
+      ],
+      "tables": [
+        "school_forms",
+        "form_versions",
+        "form_context_links",
+        "form_responses",
+        "form_response_drafts",
+        "form_response_revisions"
+      ],
+      "title": "Formuláře"
+    },
+    "grading": {
+      "api": {
+        "hooks": {
+          "activities.create_grade": "service.create_activity_grade",
+          "activities.grade_capability": "service.activity_grade_capability",
+          "assignments.attempt_grade_links": "service.assignment_attempt_grades",
+          "media.authorize": "service.media_authorize"
+        }
+      },
+      "format": 1,
+      "id": "grading",
+      "permissions": {
+        "grading.adjustments.manage": "Spravovat individuální pokyny k hodnocení",
+        "grading.classification.close": "Uzavírat pololetní klasifikaci školy",
+        "grading.classification.correct": "Opravovat uzavřenou klasifikaci",
+        "grading.classification.decide": "Schvalovat pololetní klasifikaci vlastní výuky",
+        "grading.manage": "Spravovat hodnocení školy",
+        "grading.policy.approve": "Schvalovat závazná pravidla hodnocení",
+        "grading.policy.override": "Schvalovat odůvodněné výjimky hodnocení",
+        "grading.read": "Číst vlastní hodnocení",
+        "grading.write": "Zapisovat hodnocení vlastní výuky"
+      },
+      "requires": [
+        "school"
+      ],
+      "roles": {},
+      "routers": [
+        "router",
+        "routes.assessments",
+        "routes.assessment_batch",
+        "routes.assessment_outcomes",
+        "routes.retakes",
+        "routes.adjustments",
+        "routes.management_coverage",
+        "routes.gradebook",
+        "routes.policy_drafts",
+        "routes.policy_checks",
+        "routes.classification_review",
+        "routes.classification_drafts",
+        "routes.policies",
+        "routes.classification"
+      ],
+      "tables": [
+        "student_grades",
+        "grade_revisions",
+        "grade_assignment_links",
+        "grading_assessments",
+        "grading_assessment_outcomes",
+        "grade_retake_plans",
+        "grading_adjustments",
+        "grading_policy_drafts",
+        "grading_policy_constraint_drafts",
+        "grading_classification_review_drafts",
+        "grading_classification_drafts",
+        "approved_grading_policies",
+        "grading_policy_exceptions",
+        "grading_classification_closures",
+        "grading_classification_decisions"
+      ],
+      "title": "Hodnocení"
+    },
+    "reservations": {
+      "api": {
+        "hooks": {
+          "calendar.reservation_moves": "service.reservation_moves",
+          "media.authorize": "service.media_authorize",
+          "rooms.change_impact": "service.room_change_impact",
+          "rooms.occupancy": "service.room_search_occupancy",
+          "timetable.additional_issues": "service.timetable_additional_issues",
+          "timetable.change_impacts": "service.timetable_change_impacts"
+        }
+      },
+      "format": 1,
+      "id": "reservations",
+      "permissions": {
+        "reservations.manage": "Spravovat rezervace a zdroje",
+        "reservations.use": "Rezervovat školní zdroje"
+      },
+      "requires": [
+        "school",
+        "rooms"
+      ],
+      "roles": {},
+      "routers": [
+        "routes.series",
+        "routes.series_changes",
+        "router"
+      ],
+      "tables": [
+        "reservable_resources",
+        "resource_reservations",
+        "reservation_series"
+      ],
+      "title": "Rezervace"
+    },
+    "rooms": {
+      "format": 1,
+      "id": "rooms",
+      "permissions": {
+        "rooms.manage": "Spravovat místnosti a jejich dostupnost"
+      },
+      "requires": [
+        "school"
+      ],
+      "roles": {
+        "parent": {
+          "permissions": [],
+          "title": "Rodič"
+        },
+        "student": {
+          "permissions": [],
+          "title": "Žák"
+        },
+        "teacher": {
+          "permissions": [],
+          "title": "Učitel"
+        }
+      },
+      "routers": [
+        "routes.transfer_times",
+        "routes.search",
+        "routes.equipment",
+        "router"
+      ],
+      "tables": [
+        "room_types",
+        "buildings",
+        "building_floors",
+        "rooms",
+        "group_home_rooms",
+        "room_distance_models",
+        "room_connections",
+        "room_unavailability",
+        "room_transfer_times",
+        "room_equipment_types",
+        "room_fixed_equipment"
+      ],
+      "title": "Učebny"
+    },
+    "school": {
+      "api": {
+        "hooks": {
+          "access.role_added": "people.account_role_added",
+          "communication.direct": "people.check_direct",
+          "maintenance.account_access": "account_bindings.review_timetable_access",
+          "maintenance.cleanup": "identity.service.purge_expired",
+          "notification.authorize": "identity.service.notification_authorize",
+          "notification.types": "identity.service.notification_types",
+          "people.account_issued": "people.account_issued",
+          "people.account_roles": "people.account_roles",
+          "people.account_roles_batch": "people.account_roles_batch",
+          "people.changed": "people.person_changed",
+          "people.has_role": "people.has_role",
+          "people.identity_conflict": "people.identity_conflict",
+          "people.identity_conflict_batch": "people.identity_conflict_batch"
+        },
+        "role_scope": "access"
+      },
+      "format": 1,
+      "id": "school",
+      "permissions": {
+        "incidents.manage": "Spravovat omezenou evidenci úrazů",
+        "registry.manage": "Spravovat matriční evidenci",
+        "registry.profile.approve": "Potvrzovat odborný rozsah matričního rozhraní",
+        "registry.report.approve": "Schvalovat rozsah výkazů školy a vytvářet snímky",
+        "registry.report.export": "Stahovat výkazy matriky",
+        "registry.report.history": "Kontrolovat historii výkazů matriky",
+        "registry.report.read": "Číst aktuální výkazové údaje matriky",
+        "registry.report.write": "Připravovat a opravovat výkazové údaje matriky",
+        "school.identity.reveal": "Zobrazovat ověřované identifikační údaje po opětovném ověření",
+        "school.identity.verify": "Ověřovat identifikační údaje a zastoupení žáků",
+        "school.manage": "Spravovat evidenci školy, tříd a skupin"
+      },
+      "requires": [],
+      "role_contexts": {
+        "parent": "Rodič",
+        "student": "Žák",
+        "teacher": "Učitel"
+      },
+      "roles": {
+        "parent": {
+          "context": "parent",
+          "permissions": [
+            "profile.self.read",
+            "profile.self.update"
+          ],
+          "title": "Rodič"
+        },
+        "student": {
+          "context": "student",
+          "permissions": [
+            "profile.self.read",
+            "profile.self.update"
+          ],
+          "title": "Žák"
+        },
+        "teacher": {
+          "context": "teacher",
+          "permissions": [
+            "profile.self.read",
+            "profile.self.update"
+          ],
+          "title": "Učitel"
+        }
+      },
+      "routers": [
+        "routes.people",
+        "routes.parent_access",
+        "routes.identity",
+        "routes.teacher_qualifications",
+        "routes.rollover",
+        "routes.imports",
+        "routes.group_preview",
+        "routes.bulk_enrollment",
+        "routes.class_context",
+        "routes.class_planning",
+        "routes.actions",
+        "router",
+        "registry.router",
+        "registry.routes.reconciliation",
+        "registry.routes.profiles",
+        "registry.routes.obligations",
+        "registry.routes.study_events",
+        "registry.routes.code_lists",
+        "registry.routes.collections",
+        "registry.routes.documents",
+        "registry.routes.test_preflight",
+        "incidents.router",
+        "registry.routes.reporting_profiles",
+        "registry.routes.collection_snapshots"
+      ],
+      "tables": [
+        "school_person_roles",
+        "school_years",
+        "study_fields",
+        "specializations",
+        "classes",
+        "class_enrollments",
+        "retired_class_enrollments",
+        "parent_students",
+        "subjects",
+        "group_divisions",
+        "teaching_groups",
+        "teaching_group_memberships",
+        "retired_group_memberships",
+        "group_specialization_rules",
+        "group_study_field_rules",
+        "role_school_scopes",
+        "school_import_identities",
+        "teacher_subject_qualifications",
+        "student_access_contexts",
+        "parent_access_grants",
+        "school_identity_fields",
+        "school_identity_authorities",
+        "school_identity_requests",
+        "registry_students",
+        "registry_organizations",
+        "registry_institutions",
+        "registry_obligations",
+        "registry_study_events",
+        "registry_code_list_versions",
+        "registry_collection_preparations",
+        "registry_document_versions",
+        "registry_document_approvals",
+        "registry_external_test_results",
+        "incident_records",
+        "registry_reporting_records",
+        "registry_official_code_lists",
+        "registry_expert_assignments",
+        "registry_profile_confirmations",
+        "registry_collection_snapshots",
+        "registry_ministry_receipts"
+      ],
+      "title": "Evidence školy"
+    },
+    "timetable": {
+      "api": {
+        "hooks": {
+          "activities.validate_lesson_link": "assignment_link.validate_activity_lesson",
+          "assignments.validate_lesson_link": "assignment_link.validate_lesson_link",
+          "audit.recorded": "notifications.audit_recorded",
+          "calendar.before_event_change": "calendar_event_impact.before_event_change",
+          "calendar.before_occurrence_change": "calendar_event_impact.before_occurrence_change",
+          "media.authorize": "assignment_link.media_authorize",
+          "notification.authorize": "notifications.notification_authorize",
+          "notification.backfill": "notifications.backfill",
+          "operations.acknowledge": "invariants.acknowledge_command",
+          "reservations.room_occupancy": "invariants.room_occupancy",
+          "reservations.rooms_occupancy": "invariants.room_search_occupancy",
+          "rooms.change_impact": "invariants.room_change_impact",
+          "rooms.changed": "invariants.rooms_changed",
+          "rooms.occupancy": "invariants.room_search_occupancy",
+          "rooms.transfer_impact": "workloads.transfer_impact",
+          "school.before_write": "invariants.school_before_write",
+          "school.lesson_projection": "assignment_link.lesson_projection",
+          "school.membership_lessons": "workloads.membership_lessons",
+          "school.resolve_lesson_reference": "assignment_link.resolve_lesson_reference",
+          "school.rollover_apply": "rollover.apply",
+          "school.rollover_inputs": "rollover.inputs",
+          "school.rollover_summary": "rollover.summary",
+          "school.roster_changed": "invariants.roster_changed",
+          "school.roster_revision": "invariants.roster_revision",
+          "school.teaches_group": "invariants.teaches_group",
+          "school.teaching_choices": "invariants.teaching_choices",
+          "system.shutdown": "generation.service.stop_worker",
+          "system.startup": "generation.service.start_worker"
+        }
+      },
+      "format": 1,
+      "id": "timetable",
+      "permissions": {
+        "timetable.assignment.request": "Podávat požadavky na přidělení výuky",
+        "timetable.assignment.review": "Rozhodovat o požadavcích na přidělení výuky",
+        "timetable.edit": "Upravovat návrhy rozvrhu",
+        "timetable.extra.request": "Navrhovat mimořádnou výuku",
+        "timetable.extra.review": "Rozhodovat o mimořádné výuce",
+        "timetable.publish": "Publikovat rozvrh",
+        "timetable.read": "Zobrazovat rozvrh",
+        "timetable.substitute": "Spravovat suplování"
+      },
+      "requires": [
+        "school",
+        "rooms"
+      ],
+      "roles": {
+        "parent": {
+          "permissions": [
+            "timetable.read"
+          ],
+          "title": "Rodič"
+        },
+        "student": {
+          "permissions": [
+            "timetable.read"
+          ],
+          "title": "Žák"
+        },
+        "teacher": {
+          "permissions": [
+            "timetable.read",
+            "timetable.assignment.request",
+            "timetable.extra.request"
+          ],
+          "title": "Učitel"
+        }
+      },
+      "routers": [
+        "routes.management",
+        "routes.planning",
+        "routes.workloads",
+        "routes.planning_context",
+        "routes.actions",
+        "router",
+        "analysis.router",
+        "routes.operations",
+        "routes.comparison",
+        "generation.router",
+        "routes.substitution",
+        "routes.assignment_requests",
+        "routes.calendar",
+        "routes.calendar_event_impact",
+        "routes.extra_lessons",
+        "routes.read_grants"
+      ],
+      "tables": [
+        "teaching_plans",
+        "teaching_assignments",
+        "teaching_cycle_weeks",
+        "teaching_cycle_steps",
+        "teaching_plan_calendar_weeks",
+        "teaching_plan_calendar_days",
+        "teaching_assignment_weeks",
+        "teaching_blocks",
+        "teaching_block_members",
+        "teacher_unavailability",
+        "time_grids",
+        "time_slots",
+        "timetable_versions",
+        "timetable_entries",
+        "timetable_preferences",
+        "lesson_occurrences",
+        "lesson_changes",
+        "timetable_commands",
+        "timetable_operations",
+        "timetable_origins",
+        "timetable_snapshots",
+        "timetable_runs",
+        "timetable_change_requests",
+        "teaching_assignment_requests",
+        "timetable_calendar_subscriptions",
+        "timetable_calendar_revisions",
+        "timetable_lesson_change_history",
+        "timetable_calendar_archives",
+        "timetable_occurrence_transfers",
+        "timetable_occurrence_retirements",
+        "timetable_extra_lessons",
+        "timetable_extra_lesson_decisions",
+        "timetable_read_grants",
+        "timetable_calendar_impacts"
+      ],
+      "title": "Rozvrh"
+    }
+  }
+}

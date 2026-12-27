@@ -3,11 +3,13 @@
 import argparse
 import sys
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from bodx import Release, Target
 from bodx.files import MAX_CATALOG, encode, load, read, write
 from pydantic import BaseModel, ConfigDict, ValidationError
+
+from targets import TARGETS
 
 CATALOG = Path(__file__).resolve().parents[1] / "catalog.json"
 Key = tuple[str, str]
@@ -37,7 +39,10 @@ class Catalog:
 
     @classmethod
     def read(cls, path: Path, *, base: bool = False) -> "Catalog":
-        data = load(path, MAX_CATALOG)
+        return cls.parse(load(path, MAX_CATALOG), base=base)
+
+    @classmethod
+    def parse(cls, data: dict[str, Any], *, base: bool = False) -> "Catalog":
         # prvni katalog byl prazdny a popisoval jen ukazky csv
         if (
             base
@@ -70,8 +75,10 @@ class Catalog:
     def validate(self, sources: list[Path]) -> None:
         # kazde vydani overime v ramci stejne verze jadra
         targets: dict[str, Target] = {}
-        for source in sources:
+        for source in sources or sorted(TARGETS.glob("*.json")):
             target = Target.read(source)
+            if not sources and (source.is_symlink() or source.stem != target.version):
+                raise ValueError("Chybná referenční sestava jádra.")
             if target.version in targets:
                 raise ValueError(f"Opakovaný zdroj jádra {target.version}.")
             targets[target.version] = target

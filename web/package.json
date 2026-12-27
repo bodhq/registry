@@ -7,7 +7,7 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "catalog": "python3 ../scripts/site_data.py",
+    "catalog": "uv run --project .. --locked python ../scripts/site_data.py",
     "dev": "corepack pnpm catalog && astro dev",
     "check": "corepack pnpm catalog && astro check",
     "build": "corepack pnpm catalog && astro build",

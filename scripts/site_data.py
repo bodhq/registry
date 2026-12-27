@@ -14,7 +14,9 @@ DATA = ROOT / "web/.generated"
 def build(source: Path, preview: bool) -> None:
     catalog = read(source / "catalog.json")
     decisions = read(source / "decisions.json")
-    public = verify_catalog(source)
+    public = verify_catalog(
+        source, trust=source / "trust" if preview else ROOT / "trust"
+    )
     if (source / "public.json").read_bytes() != public:
         raise ValueError("Nejprve obnovte public.json podle rozhodnutí.")
     approved = {

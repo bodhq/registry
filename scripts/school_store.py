@@ -9,6 +9,10 @@ from contextlib import contextmanager
 from importlib import import_module
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from bodx import Target
 
 from package_check import verify_package
 from provenance import verify_signature
@@ -77,7 +81,14 @@ def advance(db: sqlite3.Connection, revision: int, snapshot: str) -> str | None:
     return str(current) if current else None
 
 
-def sync(directory: Path, school: Path, trust: Path, bundle: Path) -> bool:
+def sync(
+    directory: Path,
+    school: Path,
+    trust: Path,
+    bundle: Path,
+    target: "Target | None" = None,
+    packages: Path | None = None,
+) -> bool:
     # pri odebrani libovolne zavislosti zastavime celou sestavu
     with transaction(directory, school, trust) as db:
         projection = directory / "view"
@@ -89,21 +100,32 @@ def sync(directory: Path, school: Path, trust: Path, bundle: Path) -> bool:
         if not current:
             output.unlink(missing_ok=True)
             return True
-        data, signature = db.execute(
+        record = db.execute(
             "SELECT plan,signature FROM history WHERE hash=?", (current,)
         ).fetchone()
-        verify_signature(data, signature, school, "bod-school-review-v1")
-        if digest(data) != current:
-            raise ValueError("Poškozená historie souhlasů.")
-        plan = json.loads(data)
-        modules = plan["modules"]
-        selection = {name + "@" + r["version"] for name, r in modules.items()}
         try:
+            if not record:
+                raise ValueError("Chybí podepsaná sestava.")
+            data, signature = record
+            verify_signature(data, signature, school, "bod-school-review-v1")
+            if digest(data) != current:
+                raise ValueError("Poškozená historie souhlasů.")
+            plan = json.loads(data)
+            modules = plan["modules"]
+            if target:
+                from bodx import Release
+
+                if plan["core"] != target.version:
+                    raise ValueError("Sestava patří jiné verzi jádra.")
+                target.check(
+                    [Release.model_validate(item).manifest for item in modules.values()]
+                )
+            selection = {name + "@" + r["version"] for name, r in modules.items()}
             public, available = receive(bundle, trust, selection)
+            advance(db, json.loads(public)["revision"], digest(public))
         except (ValueError, OSError, KeyError, TypeError):
             output.unlink(missing_ok=True)
             raise
-        advance(db, json.loads(public)["revision"], digest(public))
         for name, release in modules.items():
             stored = db.execute(
                 "SELECT wheel,checksum FROM packages WHERE artifact=?",
@@ -119,6 +141,24 @@ def sync(directory: Path, school: Path, trust: Path, bundle: Path) -> bool:
         if db.execute("SELECT suspended FROM state").fetchone()[0]:
             output.unlink(missing_ok=True)
             return True
+        if packages is not None:
+            # pred kazdym spustenim znovu svazeme ulozeny wheel s podepsanym OCI
+            output.unlink(missing_ok=True)
+            from bodx import Release
+            from bodx.sandbox import probe_release
+
+            for name in plan["order"]:
+                if name not in modules:
+                    continue
+                metadata = modules[name]
+                expected = verify_package(packages / name, metadata, collect=True)
+                wheel = db.execute(
+                    "SELECT wheel FROM packages WHERE artifact=?",
+                    (metadata["artifact"],),
+                ).fetchone()[0]
+                if wheel != expected:
+                    raise ValueError("Uložený balíček neodpovídá zdroji OCI.")
+                probe_release(Release.model_validate(metadata), wheel)
         view = encode(
             {
                 "format": 1,
