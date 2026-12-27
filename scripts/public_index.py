@@ -212,11 +212,9 @@ def main() -> int:
         if args.digest:
             print(hashlib.sha256(encode(read(args.digest))).hexdigest())
             return 0
-        index = render(
-            read(args.source / "catalog.json"),
-            read(args.source / "decisions.json"),
-            args.base,
-        )
+        from verified import verify_catalog
+
+        index = verify_catalog(args.source, args.base)
         if args.out:
             with args.out.open("xb") as stream:
                 stream.write(index)

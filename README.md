@@ -1,4 +1,18 @@
-# Registr komunitních modulů bodu
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/bodhq/bod/b95e8ec2ce0be80f9bc862e6016bcd688a0ffa55/docs/assets/banner-light.svg">
+  <img src="https://raw.githubusercontent.com/bodhq/bod/b95e8ec2ce0be80f9bc862e6016bcd688a0ffa55/docs/assets/banner.svg" alt="bod. Nová generace školních systémů." width="100%">
+</picture>
+
+<h1 align="center">registry</h1>
+
+<p align="center">Katalog komunitních modulů bodu. Balíčky vydávají autoři a jejich použití schvaluje škola.</p>
+
+<p align="center">
+  <a href="#prostředí">Spuštění</a> &nbsp;
+  <a href="#návrh-vydání">Návrh</a> &nbsp;
+  <a href="#sestavení-katalogu">Katalog</a> &nbsp;
+  <a href="#místní-převzetí-školou">Převzetí</a>
+</p>
 
 Pro `registry.bodhq.cz` sestavujeme statický katalog v Astru. Autor spravuje
 repozitář i vydání ve vlastním registru OCI. Bod zveřejňuje posouzené údaje
@@ -9,14 +23,13 @@ Každá položka nese původní manifest `module.json`, identifikátor vydavatel
 verzi modulu a jádra, licenci, odkaz OCI s otiskem a stav `unreviewed`.
 Výchozí katalog je prázdný.
 
-Registr používá stejné rozhraní jako [bodx](https://github.com/bodhq/extension-kit).
+Registr používá stejné rozhraní jako [bodx](https://github.com/bodhq/bodx).
 Návrh neuděluje oprávnění a školní instalátor ho nenačítá. Informace o původu,
 licenci a obsahu artefaktu musí správce ověřit zvlášť.
 
 ## Prostředí
 
-Použijte Python 3.12, Git a uv. Potřebujete právo číst soukromý repozitář
-`bodhq/extension-kit`. Příkaz `uv sync` načte přesnou revizi nástroje
+Použijte Python 3.12, Git a uv. Zdroj nástroje je veřejný v [bodhq/bodx](https://github.com/bodhq/bodx). Příkaz `uv sync` načte přesnou revizi nástroje
 určenou v [pyproject.toml](pyproject.toml) i jeho závislosti z [uv.lock](uv.lock).
 
 ```sh
@@ -189,6 +202,111 @@ a reprodukovatelnost veřejného přehledu. Do samostatných artefaktů uloží
 `public.json` a sestavený web. Nasazení se nespouští.
 Ruční běh `Check` navíc porovná přehled se zadanou revizí bodu
 a ověří shodu podkladů s dokumentací bodu. Pro opakovatelnou kontrolu zadejte celý otisk commitu.
-Běh nemá přístup do soukromého repozitáře nástrojů. Před převzetím návrhu
+CI instaluje připnuté bodx a ověřuje dostupnost izolované kontroly. Před převzetím návrhu
 proveďte místně ještě mypy a `catalog.py check` s důvěryhodným základem
 a odpovídajícími verzemi bodu.
+
+## Podpis vydání a ověření školou
+
+Registr kontroluje podpis vydavatele nad kanonickým JSON z bodx. Před prvním
+přijetím ověřte otisk veřejného klíče jiným kanálem a uložte samostatně
+schválený klíč Ed25519 do `trust/<publisher>.pub`. Změnu tohoto souboru
+posuzujte odděleně od návrhu vydání. Podpis autora sám o sobě nedokládá
+bezpečnost balíčku. Při výměně klíče vyžaduje současný formát nové podpisy
+všech aktivních vydání daného vydavatele.
+
+Do `proofs/<sha256>/` patří `release.sig` a původní bajty `manifest.json`.
+Hodnota `sha256` je otisk metadat v rozhodnutí registru. Před zařazením
+zkontrolujte i anotace manifestu kvůli možným neveřejným údajům. Příkazy
+`public_index.py` a `site_data.py` odmítnou aktivní vydání bez dokladů.
+Stažení nevyžaduje dostupnost artefaktu. Web nepřebírá soubory z proofs.
+
+Správce registru připraví předání v novém souboru mimo web. Obsahuje
+veřejný index včetně stažení a metadata s podpisy pouze u aktivních vydání.
+Před podpisem prověřte všechna zveřejňovaná pole včetně údajů z manifestů.
+
+```sh
+python3 scripts/school_bundle.py --source . --trust trust --out "$PRIVATE/bundle.json"
+ssh-keygen -Y sign -f "$CATALOG_KEY" -n bod-catalog-v1 "$PRIVATE/bundle.json"
+```
+
+Z katalogu škole předejte pouze `bundle.json` a `bundle.json.sig` vedle sebe.
+Proměnná `CATALOG` označuje cestu k souboru `bundle.json`. Do samostatné
+složky `TRUST` uložte nezávisle ověřený klíč registru `catalog.pub`
+a klíče vybraných vydavatelů, například `authors/demo.pub`.
+Nástroj pro školu sestavte zvlášť příkazem
+`python3 scripts/build_reviewer.py --out "$PRIVATE/reviewer.pyz"`.
+Škola musí před spuštěním ověřit původ nástroje nezávisle na katalogu.
+Proměnná `REVIEWER` označuje ověřený soubor pyz, `PYTHON` interpret
+s instalovaným bodx a `BOD` místní zdroje cílové verze bodu.
+Je nutné mít také OpenSSH. Plán, soukromé klíče
+i soubory OCI uchovejte mimo tento repozitář a web. Příklad pro dva
+fiktivní moduly
+
+```sh
+review_pair() {
+  "$PYTHON" -I "$REVIEWER" --source "$CATALOG" \
+    --against "$BOD" --trust "$TRUST" \
+    --select library@0.1.0 book_sync@0.1.0 "$@"
+}
+review_pair --out "$PRIVATE/plan.json"
+# po kontrole puvodu, opravneni, roli a zavislosti spravcem skoly
+ssh-keygen -Y sign -f "$SCHOOL_KEY" -n bod-school-review-v1 "$PRIVATE/plan.json"
+review_pair --verify "$PRIVATE/plan.json" --school-key "$SCHOOL_KEY.pub" \
+  --packages "$LAYOUTS"
+```
+
+Každý modul musí mít vlastní OCI layout v `$LAYOUTS/<id>`. Ověřuje se
+manifest, konfigurace, velikost a otisk každé vrstvy, názvy a shoda
+module.json. Podporovaný je jeden OCI manifest do 32 vrstev a celkem
+256 MiB včetně konfigurace. Kontrola nerozbaluje archivy a neinstaluje kód.
+
+Při další změně uveďte u obou příkazů poslední přijatý plán přes
+`--previous` a veřejný klíč školy přes `--school-key`. Ponechte jen
+požadovaná vydání, případně nahraďte celý výběr za `--empty`. Schvaluje
+se i odebrání nebo návrat ke starší verzi. Bez aktuálního katalogu
+nový plán neschvalujte. Škola musí nezávisle určit důvěryhodnou revizi
+katalogu a uchovat poslední přijatý plán. Nástroj neumí sám zjistit,
+zda mezitím vzniklo novější odvolání. Souhlas nezakládá oprávnění
+k údajům školy ani přístup do běžící instalace.
+
+## Místní převzetí školou
+
+Výchozí `--verify` kontroluje podklady bez spuštění balíčku. Volba `--install`
+navíc spouští registraci wheelu v dočasném kontejneru. Používejte pouze
+prověřená vlastní vydání. Tato fáze je určená pro místní přejímku.
+Nespouští trvalou službu a nedává modulu přístup k datům školy.
+
+Příkaz `uv sync --locked` připraví prostředí s `bodx.sandbox.probe_release`. Potřebujete místní Docker a předem stažený obraz uvedený
+v návodu bodx. Úložiště STORE je samostatný soukromý adresář jedné školy
+s právy 0700. Pro každou školu použijte vlastní klíč. Uchovejte také
+originální podklady OCI, poslední podepsaný plán a plán obnovy.
+
+Po kontrole a podpisu z předchozího příkladu proveďte první převzetí.
+
+```sh
+review_pair --verify "$PRIVATE/plan.json" --school-key "$SCHOOL_KEY.pub" \
+  --packages "$LAYOUTS" --install "$STORE"
+"$PYTHON" -I "$REVIEWER" --against "$BOD" --source "$CATALOG" \
+  --trust "$TRUST" --school-key "$SCHOOL_KEY.pub" --sync "$STORE"
+```
+
+- Instalátor zkontroluje návaznost na právě uložený souhlas a ověří vrstvy
+  OCI. Kontejner dostane pouze konkrétní wheel do 8 MiB, očekávaná metadata
+  a kontrolní nástroj. Obsah webové vrstvy se nenačítá do aplikace.
+  Samotný návratový kód registrace nedokládá bezpečnost modulu.
+- Všechny moduly se uloží v jedné transakci. Při chybě zůstane předchozí
+  sestava. Další změna i návrat vyžadují nový podepsaný plán s vazbou
+  na poslední plán a původní OCI pro každé vybrané vydání. Při odebrání
+  celé sestavy použijte `--empty`, vynechte `--packages` a zachovejte
+  `--previous`. Historie souhlasů a převzaté wheely zůstanou v soukromé
+  databázi. Zálohujte ji spolu s rozhodnutími školy.
+- Po každé změně a při převzetí nového podepsaného katalogu spusťte
+  `--sync`. Znovu se ověří souhlas, katalog, podpisy vydavatelů a otisky
+  uložených balíčků. Při stažení jediné závislosti se pozastaví celá
+  sestava. Obnovení vyžaduje nové schválení. Zastaralá revize se odmítne.
+  Nástroj sám nezískává novou revizi ze sítě.
+- Pro hostitele je určen pouze podadresář `view` připojený pro čtení.
+  Přehled se aktualizuje atomickou výměnou souboru `current.json`.
+  Nesdílejte s hostitelem databázi, klíče, OCI ani Docker. Čas poslední
+  kontroly není potvrzením, že zdrojový katalog byl nejnovější.

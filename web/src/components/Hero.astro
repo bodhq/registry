@@ -14,7 +14,14 @@ const { title } = Astro.locals.starlightRoute.entry.data;
         <kbd aria-hidden="true">Ctrl K</kbd>
       </label>
     ) : (
-      <p class="tagline">První vydání teprve připravujeme. Zdrojový kód i balíčky budou dostupné přímo u autorů.</p>
+      <p class="tagline">Zatím tu nejsou žádné moduly. Až autoři vydají první balíčky, najdete tu dostupné verze a odkazy na zdrojový kód.</p>
     )}
   </div>
+  {!snapshot.releases.length && (
+    <div class="actions">
+      <a class="ui-button" data-variant="primary" data-size="lg" href="/authors/">
+        <span class="button-content">Jak vydat modul <Icon name="right-arrow" /></span>
+      </a>
+    </div>
+  )}
 </div>

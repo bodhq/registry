@@ -5,7 +5,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from public_index import ROOT, Document, encode, listing, read, releases, render, rows
+from public_index import ROOT, Document, encode, listing, read, releases, rows
+from verified import verify_catalog
 
 DATA = ROOT / "web/.generated"
 
@@ -13,7 +14,7 @@ DATA = ROOT / "web/.generated"
 def build(source: Path, preview: bool) -> None:
     catalog = read(source / "catalog.json")
     decisions = read(source / "decisions.json")
-    public = render(catalog, decisions, None)
+    public = verify_catalog(source)
     if (source / "public.json").read_bytes() != public:
         raise ValueError("Nejprve obnovte public.json podle rozhodnutí.")
     approved = {

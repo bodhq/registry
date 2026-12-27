@@ -13,10 +13,12 @@ def check_dependencies() -> None:
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
     packages = {item["name"]: item for item in lock["package"]}
     kit = "bod-extension-kit"
-    pin = project["tool"]["uv"]["sources"][kit]["rev"]
+    source = project["tool"]["uv"]["sources"][kit]
+    pin = source["rev"]
     if (
         not re.fullmatch(r"[a-f0-9]{40}", pin)
-        or not packages[kit]["source"]["git"].endswith(f"#{pin}")
+        or source["git"] != "https://github.com/bodhq/bodx.git"
+        or packages[kit]["source"]["git"] != f"{source['git']}?rev={pin}#{pin}"
         or f"{kit}=={packages[kit]['version']}"
         not in project["project"]["dependencies"]
     ):
