@@ -8,9 +8,9 @@
   },
   "scripts": {
     "catalog": "python3 ../scripts/site_data.py",
-    "dev": "pnpm catalog && astro dev",
-    "check": "pnpm catalog && astro check",
-    "build": "pnpm catalog && astro build",
+    "dev": "corepack pnpm catalog && astro dev",
+    "check": "corepack pnpm catalog && astro check",
+    "build": "corepack pnpm catalog && astro build",
     "preview": "astro preview"
   },
   "dependencies": {
