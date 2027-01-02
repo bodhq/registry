@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from bodx import Target
+from bodx import Module, Target
 from bodx.files import load
 from build_reviewer import build as build_reviewer
 from listing import proposal
@@ -41,11 +41,14 @@ def exercise(
     against: Path,
     check_form: bool,
     on_worker_ready: Callable[[Path, Path], None] | None = None,
+    on_index: Callable[[bytes], None] | None = None,
+    transfer: Callable[[Path, Path, dict], None] | None = None,
 ) -> None:
     module = read(build / "module.json")
-    name = module["id"]
+    name = Module.model_validate(module).id
     packages = root / "packages"
-    blobs = packages / name / "blobs/sha256"
+    publisher = (root / "publisher" if transfer else packages) / name
+    blobs = publisher / "blobs/sha256"
     blobs.mkdir(parents=True)
     trust = root / "trust"
     authors = trust / "authors"
@@ -59,6 +62,9 @@ def exercise(
         digest = hashlib.sha256(content).hexdigest()
         (blobs / digest).write_bytes(content)
         return {
+            "mediaType": "application/vnd.oci.empty.v1+json"
+            if title == "config"
+            else "application/octet-stream",
             "size": len(content),
             "digest": "sha256:" + digest,
             "annotations": {"org.opencontainers.image.title": title},
@@ -99,21 +105,46 @@ def exercise(
         artifact = (
             "demo.invalid/demo/" + name + "@" + store(manifest, "manifest")["digest"]
         )
-        release = {
-            "format": 1,
-            "publisher": "demo",
-            "version": version,
-            "core_version": target.version,
-            "license": "MIT",
-            "artifact": artifact,
-            "manifest": module,
-        }
+        # Pro externí sestavy přijímáme i vlastní název výstupní složky.
+        folder = build
+        if not check_form:
+            folder = root / "metadata" / name
+            folder.mkdir(parents=True)
+            (folder / "module.json").write_bytes((build / "module.json").read_bytes())
+        metadata = root / f"release-{version}.json"
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "bodx",
+                "pack",
+                folder,
+                "--against",
+                against,
+                "--publisher",
+                "demo",
+                "--version",
+                version,
+                "--license",
+                "MIT",
+                "--artifact",
+                artifact,
+                "--out",
+                metadata,
+            ],
+            check=True,
+        )
+        release = read(metadata)
+        if release["manifest"] != module or release["core_version"] != target.version:
+            raise AssertionError("Metadata neodpovídají sestavě.")
         decision = proposal(release, manifest, None)
         proof = root / "proofs" / decision["sha256"]
         proof.mkdir(parents=True)
         (proof / "manifest.json").write_bytes(manifest)
-        (proof / "release").write_bytes(encode(release))
+        (proof / "release").write_bytes(metadata.read_bytes())
         sign(proof / "release", authors / "demo", "bod-release-v1")
+        if transfer:
+            transfer(publisher, packages / name, release)
         return release, decision
 
     release, decision = publish(build, version)
@@ -129,6 +160,8 @@ def exercise(
         file = root / f"bundle-{len(history)}"
         export(root, file, authors)
         sign(file, trust / "catalog", "bod-catalog-v1")
+        if on_index:
+            on_index(encode(read(file)["index"]))
         return file
 
     source = bundle([decision])
@@ -277,7 +310,7 @@ def exercise(
         config.write_text(
             config.read_text().replace(f'version = "{version}"', f'version = "{newer}"')
         )
-        updated = root / "updated"
+        updated = root / "updated" / name
         subprocess.run(
             [
                 sys.executable,
@@ -407,14 +440,20 @@ def exercise(
         raise AssertionError("Systém přijal starou revizi.")
 
 
-if __name__ == "__main__":
+def main(
+    argv: list[str] | None = None,
+    *,
+    on_worker_ready: Callable[[Path, Path], None] | None = None,
+    on_index: Callable[[bytes], None] | None = None,
+    transfer: Callable[[Path, Path, dict], None] | None = None,
+) -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--against", type=Path, required=True)
     parser.add_argument("--build", type=Path)
     parser.add_argument("--version", default="0.1.0")
     parser.add_argument("--request", type=Path)
     parser.add_argument("--expected", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     args.check_form = not args.build
     if bool(args.request) != bool(args.expected):
         parser.error("Doplňte oba soubory úlohy.")
@@ -422,7 +461,7 @@ if __name__ == "__main__":
         root = Path(work)
         build = args.build
         if not build:
-            build = root / "build"
+            build = root / "build" / "library"
             cli = [sys.executable, "-m", "bodx"]
             project = root / "library"
             subprocess.run(
@@ -474,4 +513,11 @@ if __name__ == "__main__":
             args.expected,
             args.against,
             args.check_form,
+            on_worker_ready=on_worker_ready,
+            on_index=on_index,
+            transfer=transfer,
         )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,9 +1,7 @@
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-  <img src="docs/assets/banner.svg" alt="Moduly" width="100%">
+  <img src="docs/assets/banner.svg" alt="registry · Moduly" width="100%">
 </picture>
-
-<h1 align="center">registry</h1>
 
 <p align="center">Katalog komunitních modulů bodu. Balíčky vydávají autoři a jejich použití schvaluje škola.</p>
 
@@ -268,6 +266,20 @@ review_pair() {
 review_pair --out "$PRIVATE/plan.json"
 # po kontrole puvodu, opravneni, roli a zavislosti spravcem skoly
 ssh-keygen -Y sign -f "$SCHOOL_KEY" -n bod-school-review-v1 "$PRIVATE/plan.json"
+```
+
+Před ověřením stáhněte každé schválené vydání do vlastní složky.
+Do proměnných `LIBRARY_ARTIFACT` a `SYNC_ARTIFACT` vložte celé adresy
+z ověřených metadat ve tvaru `registry.example.org/demo/library@sha256:…`.
+Použijte konkrétní otisk z rozhodnutí školy i při návratu ke starší verzi.
+Následující příklad používá ORAS 1.5. Značka za cestou k místnímu
+adresáři slouží pouze k pojmenování stažené verze.
+
+```sh
+LAYOUTS="$PRIVATE/layouts"
+mkdir -p "$LAYOUTS"
+oras cp --to-oci-layout "$LIBRARY_ARTIFACT" "$LAYOUTS/library:0.1.0"
+oras cp --to-oci-layout "$SYNC_ARTIFACT" "$LAYOUTS/book_sync:0.1.0"
 review_pair --verify "$PRIVATE/plan.json" --school-key "$SCHOOL_KEY.pub" \
   --packages "$LAYOUTS"
 ```
@@ -340,6 +352,9 @@ vyžadují zvláštní rozhraní.
 
 Pro zkoušku v dočasné škole použijte po přípravě obrazu bodx
 `uv run --locked python tests/check_install.py --against "$BOD"`.
+Výchozí zkouška připraví Knihovnu bez webu, vytvoří metadata přes
+`bodx pack`, podepíše dvě vydání a ověří instalaci, běh úlohy, aktualizaci,
+schválený návrat a stažení vydání. Pracuje s místními vrstvami OCI.
 Volby `--build ADRESÁŘ --version VERZE` umožní použít vlastní místní
 sestavení místo generované knihovny. Podpisy, ukázková licence MIT a místní
 adresy slouží pouze pro tento test. Nic se nezveřejňuje.

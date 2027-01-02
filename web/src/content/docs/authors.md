@@ -17,7 +17,7 @@ Pokud upravujete existující modul, zkontrolujte licenci původního projektu. 
 
 Ověřte manifest vůči konkrétní verzi bodu. Vlastní sestavení publikujte do svého registru OCI. Pro každou verzi uchovejte adresu s otiskem `@sha256`. Pohyblivá značka sama nestačí.
 
-Do anotací manifestu OCI přidejte adresu repozitáře `org.opencontainers.image.source`, popis modulu `org.opencontainers.image.description` a verzi `org.opencontainers.image.version`. Verze musí souhlasit s metadaty vydání z `bodx pack`.
+Do anotací manifestu OCI přidejte adresu repozitáře `org.opencontainers.image.source`, popis modulu `org.opencontainers.image.description`, licenci `org.opencontainers.image.licenses` a verzi `org.opencontainers.image.version`. Verze i licence musí souhlasit s metadaty vydání z `bodx pack`.
 
 ## Kontrola před předáním
 
