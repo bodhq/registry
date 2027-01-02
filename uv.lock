@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -13,8 +13,8 @@ wheels = [
 
 [[package]]
 name = "bod-extension-kit"
-version = "0.4.2"
-source = { git = "https://github.com/bodhq/bodx.git?rev=379d176f2f9ebdad02bef7aeff2e0d3da5893e74#379d176f2f9ebdad02bef7aeff2e0d3da5893e74" }
+version = "0.4.3"
+source = { git = "https://github.com/bodhq/bodx.git?rev=156db4c1f8ab71e8122645acdf303e286d79d9f3#156db4c1f8ab71e8122645acdf303e286d79d9f3" }
 dependencies = [
     { name = "bod-module-kit" },
     { name = "hatchling" },
@@ -37,7 +37,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bod-extension-kit", git = "https://github.com/bodhq/bodx.git?rev=379d176f2f9ebdad02bef7aeff2e0d3da5893e74" },
+    { name = "bod-extension-kit", git = "https://github.com/bodhq/bodx.git?rev=156db4c1f8ab71e8122645acdf303e286d79d9f3" },
     { name = "pydantic", specifier = ">=2.13.4,<3" },
 ]
 
